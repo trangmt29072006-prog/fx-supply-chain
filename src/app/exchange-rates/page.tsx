@@ -33,6 +33,7 @@ import { ChartCard } from "@/components/charts/ChartCard";
 import { FxTrendChart } from "@/components/charts/FxTrendChart";
 import { FxSourceMetaBar } from "@/components/fx/FxSourceMetaBar";
 import { CurrencyConverterCard } from "@/components/fx/CurrencyConverterCard";
+import { VcbCommercialRatesCard } from "@/components/fx/VcbCommercialRatesCard";
 import {
   DEMO_BANK_RATES,
   DEMO_CURRENCY_TRENDS,
@@ -983,6 +984,9 @@ export default function ExchangeRatesPage() {
           </CardContent>
         </Card>
       </section>
+
+      {/* Bảng tỷ giá mua/bán thực tế từ Vietcombank (XML trực tiếp) */}
+      <VcbCommercialRatesCard />
 
       {/* Bảng tỷ giá mua/bán ngân hàng thương mại (Tách biệt hoàn toàn, giữ nguyên nhãn DEMO) */}
       <Card className="overflow-hidden">

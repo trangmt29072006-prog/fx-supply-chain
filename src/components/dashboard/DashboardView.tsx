@@ -48,8 +48,10 @@ import {
 } from "@/lib/contracts";
 import {
   formatCurrencyAmount,
+  formatExchangeRate,
   formatVnd,
 } from "@/lib/calculations";
+import { cn } from "@/lib/utils";
 import { useContracts } from "@/hooks/useContracts";
 import { useFxHistory, useFxLatestRates } from "@/hooks/useFxRates";
 import {
@@ -59,7 +61,7 @@ import {
 
 type PreviewStateMode = "loading" | "empty" | "error";
 
-const DASHBOARD_PAIRS = ["USD/VND"];
+const DASHBOARD_PAIRS = ["USD/VND", "EUR/VND", "CNY/VND", "JPY/VND", "KRW/VND"];
 
 function statusVariant(status: ContractStatus) {
   switch (status) {
@@ -325,6 +327,64 @@ export function DashboardView() {
         title="Minh bạch nguồn dữ liệu trên bảng điều khiển"
         message="Tỷ giá tham chiếu USD/VND và biểu đồ 30 ngày lấy trực tiếp từ Frankfurter API v2 (không phải tỷ giá bán ngân hàng thương mại). Danh sách hợp đồng đồng bộ với kho lưu trữ cục bộ (có thể thay đổi ở trang Hợp đồng). Biểu đồ cơ cấu 6 tháng và nhật ký hoạt động là dữ liệu minh họa (DEMO)."
       />
+
+      {/* Dải tỷ giá trực tiếp 5 ngoại tệ XNK */}
+      <section
+        aria-label="Tỷ giá tham chiếu nhanh 5 ngoại tệ"
+        className="rounded-xl border border-slate-200/85 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(13,31,51,0.04)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-teal-600" />
+            <span className="text-xs font-semibold text-navy-900">
+              Thị trường ngoại tệ XNK (Tham chiếu trực tiếp)
+            </span>
+          </div>
+          <LinkButton href="/exchange-rates" variant="ghost" size="sm">
+            Xem tỷ giá Vietcombank & Biểu đồ
+          </LinkButton>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          {DASHBOARD_PAIRS.map((pair) => {
+            const q = latestUsd.data?.quotes.find((item) => item.pair === pair);
+            const change = q?.change7dPercent ?? null;
+            return (
+              <div
+                key={pair}
+                className="rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2 flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono text-[11px] font-bold text-slate-600">
+                    {pair}
+                  </span>
+                  {change !== null && (
+                    <span
+                      className={cn(
+                        "font-mono text-[10px] font-semibold tabular-nums",
+                        change > 0
+                          ? "text-rose-600"
+                          : change < 0
+                            ? "text-teal-700"
+                            : "text-slate-500"
+                      )}
+                    >
+                      {change > 0 ? "+" : ""}
+                      {change.toFixed(2)}%
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 font-mono text-sm font-bold text-navy-900 tabular-nums">
+                  {latestUsd.loading && !q
+                    ? "..."
+                    : q && q.status === "available" && q.rate !== null
+                      ? `${formatExchangeRate(q.rate, "VND")} ₫`
+                      : "—"}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* 4 Thẻ KPI chính */}
       <section

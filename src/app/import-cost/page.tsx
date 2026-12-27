@@ -15,6 +15,7 @@ import { Badge, DemoBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { LoadingState } from "@/components/ui/States";
 import { getDemoScenarioById } from "@/lib/demo/presentationMode";
+import { HsCodeLookupPanel } from "@/components/import-cost/HsCodeLookupPanel";
 import {
   Card,
   CardContent,
@@ -126,6 +127,22 @@ function ImportCostContent() {
     );
   }, [liveRatesHook.data, contractCurrency]);
 
+  const [appliedHsNote, setAppliedHsNote] = React.useState<string | null>(null);
+
+  const handleApplyHsTariff = (payload: {
+    hsCode: string;
+    productName: string;
+    tariffPercent: number;
+    regimeLabel: string;
+  }) => {
+    setProductName(payload.productName);
+    setImportTaxMode("PERCENT");
+    setImportTax(String(payload.tariffPercent));
+    setAppliedHsNote(
+      `Đã áp dụng HS ${payload.hsCode} (${payload.regimeLabel}: ${payload.tariffPercent}% thuế nhập khẩu)`
+    );
+  };
+
   const handleApplyLiveReferenceRate = () => {
     if (activeLiveQuote && activeLiveQuote.rate !== null) {
       setExchangeRate(String(activeLiveQuote.rate));
@@ -236,6 +253,14 @@ function ImportCostContent() {
           <span>{IMPORT_COST_MVP_DISCLAIMER}</span>
         </div>
       </div>
+
+      {/* Tra cứu nhanh mã HS & Thuế suất nhập khẩu (tham khảo) */}
+      <HsCodeLookupPanel onApplyTariff={handleApplyHsTariff} />
+      {appliedHsNote && (
+        <div className="rounded-lg border border-teal-200 bg-teal-50/80 px-4 py-2 text-xs font-medium text-teal-900">
+          {appliedHsNote}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Cột trái: Biểu mẫu thông số lô hàng */}
@@ -573,6 +598,76 @@ function ImportCostContent() {
                     </div>
                   </div>
                 </div>
+
+                {/* Thanh phân bổ cơ cấu giá vốn trực quan */}
+                {calcResult.totalLandedCostVnd > 0 && (() => {
+                  const total = calcResult.totalLandedCostVnd;
+                  const segments = [
+                    {
+                      label: "Giá trị hàng",
+                      value: calcResult.productValueVnd,
+                      pct: (calcResult.productValueVnd / total) * 100,
+                      color: "bg-navy-900",
+                      dot: "bg-navy-900",
+                    },
+                    {
+                      label: "Vận chuyển & BH",
+                      value: calcResult.shippingCostVnd + calcResult.insuranceCostVnd,
+                      pct: ((calcResult.shippingCostVnd + calcResult.insuranceCostVnd) / total) * 100,
+                      color: "bg-teal-600",
+                      dot: "bg-teal-600",
+                    },
+                    {
+                      label: "Thuế NK",
+                      value: calcResult.importTaxVnd,
+                      pct: (calcResult.importTaxVnd / total) * 100,
+                      color: "bg-amber-500",
+                      dot: "bg-amber-500",
+                    },
+                    {
+                      label: "Chi phí khác",
+                      value: calcResult.otherCostsVnd,
+                      pct: (calcResult.otherCostsVnd / total) * 100,
+                      color: "bg-slate-400",
+                      dot: "bg-slate-400",
+                    },
+                  ];
+                  return (
+                    <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-navy-900">
+                          Cơ cấu tỷ trọng giá vốn
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          100% Landed Cost
+                        </span>
+                      </div>
+                      <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200">
+                        {segments.map((seg) => (
+                          <div
+                            key={seg.label}
+                            className={cn(seg.color, "h-full transition-all duration-300")}
+                            style={{ width: `${Math.max(seg.pct, 0)}%` }}
+                            title={`${seg.label}: ${seg.pct.toFixed(1)}%`}
+                          />
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-0.5">
+                        {segments.map((seg) => (
+                          <div key={seg.label} className="flex items-center justify-between text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 text-slate-600">
+                              <span className={cn("h-2 w-2 rounded-full shrink-0", seg.dot)} />
+                              {seg.label}
+                            </span>
+                            <span className="font-mono font-semibold text-navy-900 tabular-nums">
+                              {seg.pct.toFixed(1)}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Khối so sánh ngân sách */}
                 {calcResult.budgetComparison && (

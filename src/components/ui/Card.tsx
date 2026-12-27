@@ -10,7 +10,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-slate-200/90 bg-white shadow-2xs",
+        "rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_2px_rgba(13,31,51,0.04)]",
         className
       )}
       {...props}
@@ -39,7 +39,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn("text-base font-semibold text-navy-900", className)}
+      className={cn("text-[15px] font-semibold tracking-tight text-navy-900", className)}
       {...props}
     />
   );
@@ -50,7 +50,7 @@ export function CardDescription({
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className={cn("text-xs text-slate-500", className)} {...props} />
+    <p className={cn("text-xs leading-relaxed text-slate-500", className)} {...props} />
   );
 }
 
@@ -68,7 +68,7 @@ export function CardFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-5 py-3 rounded-b-2xl",
+        "flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3 rounded-b-xl",
         className
       )}
       {...props}
@@ -108,29 +108,29 @@ export function KpiCard({
 
   const tagClasses =
     tagVariant === "live"
-      ? "rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 border border-teal-200/90 shrink-0"
+      ? "rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 border border-teal-200/80 shrink-0"
       : "rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 border border-amber-200/80 shrink-0";
 
   return (
-    <Card className="p-5 flex flex-col justify-between transition-shadow hover:shadow-sm">
-      <div className="flex items-start justify-between gap-2.5">
+    <Card className="p-4 sm:p-5 flex flex-col justify-between transition-colors hover:border-slate-300">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium leading-snug text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               {title}
             </span>
             <span className={tagClasses}>{demoTag}</span>
           </div>
-          <div className="mt-2 font-mono text-xl font-bold tracking-tight text-navy-900 tabular-nums whitespace-nowrap">
+          <div className="mt-2 font-mono text-2xl font-bold tracking-tight text-navy-900 tabular-nums whitespace-nowrap">
             {value}
           </div>
         </div>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-900 border border-navy-100">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100/90 text-navy-800">
           {icon}
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
         <span className="text-xs leading-snug text-slate-500">{subtitle}</span>
         {delta && (
           <Badge variant={badgeVariant} className="gap-1 shrink-0">
