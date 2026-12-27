@@ -9,10 +9,13 @@ import {
   CalendarClock,
   Info,
   Menu,
+  Monitor,
+  Moon,
   Play,
   Presentation,
   Search,
   Square,
+  Sun,
 } from "lucide-react";
 import { Badge, DemoBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +23,7 @@ import { Modal } from "@/components/ui/Modal";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { AuthProfileModal } from "@/components/auth/AuthProfileModal";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import {
   disableDemoPresentationMode,
   enableDemoPresentationMode,
@@ -58,6 +62,7 @@ const DEMO_NOTIFICATIONS = [
 export function Topbar({ onOpenMobileMenu }: TopbarProps) {
   const router = useRouter();
   const { user, profile } = useAuth();
+  const { theme, resolvedTheme, cycleTheme } = useTheme();
   const [presentationModalOpen, setPresentationModalOpen] =
     React.useState(false);
   const [authModalOpen, setAuthModalOpen] = React.useState(false);
@@ -186,6 +191,32 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
                 <span>Trình diễn DEMO</span>
               </Badge>
             )}
+          </button>
+
+          {/* Nút chuyển đổi Light / Dark / System Mode */}
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-navy-900 transition-colors cursor-pointer"
+            title={
+              theme === "light"
+                ? "Chế độ Sáng (bấm để chuyển sang Tối)"
+                : theme === "dark"
+                  ? "Chế độ Tối (bấm để chuyển theo Hệ thống)"
+                  : `Theo hệ thống (${resolvedTheme === "dark" ? "Tối" : "Sáng"} — bấm để chuyển Sáng)`
+            }
+            aria-label="Chuyển đổi giao diện Sáng / Tối / Hệ thống"
+          >
+            {theme === "dark" ? (
+              <Moon className="h-4 w-4 text-teal-500" />
+            ) : theme === "light" ? (
+              <Sun className="h-4 w-4 text-amber-500" />
+            ) : (
+              <Monitor className="h-4 w-4 text-slate-500" />
+            )}
+            <span className="hidden xl:inline">
+              {theme === "dark" ? "Tối" : theme === "light" ? "Sáng" : "Hệ thống"}
+            </span>
           </button>
 
           <button

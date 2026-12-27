@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTheme } from "@/context/ThemeContext";
 import {
   Bar,
   BarChart,
@@ -95,6 +96,12 @@ export function ScenarioBarChart({
   const domainMin = Math.max(0, Number((minVal * 0.92).toFixed(3)));
   const domainMax = Number((maxVal * 1.04).toFixed(3));
 
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const gridColor = isDark ? "#1E314A" : "#E2E8F0";
+  const tickColor = isDark ? "#94A3B8" : "#475569";
+  const refLineColor = isDark ? "#38BDF8" : "#0D1F33";
+
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -105,14 +112,14 @@ export function ScenarioBarChart({
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke="#E2E8F0"
+            stroke={gridColor}
           />
           <XAxis
             dataKey="scenario"
             interval={0}
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 10, fill: "#475569" }}
+            tick={{ fontSize: 10, fill: tickColor }}
             dy={6}
           />
           <YAxis
@@ -120,7 +127,7 @@ export function ScenarioBarChart({
             axisLine={false}
             tickLine={false}
             width={64}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: tickColor }}
             tickFormatter={(v: number) =>
               v >= 1
                 ? `${v.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} tỷ`
@@ -131,7 +138,7 @@ export function ScenarioBarChart({
           {typeof baselineBillionVnd === "number" && (
             <ReferenceLine
               y={baselineBillionVnd}
-              stroke="#10243A"
+              stroke={refLineColor}
               strokeDasharray="4 4"
               strokeWidth={1.25}
             />
