@@ -112,13 +112,13 @@ export function SimulationHistoryCard({
         {/* Thanh lưu kịch bản hiện tại */}
         <form
           onSubmit={handleSaveCurrent}
-          className="flex flex-col gap-2.5 sm:flex-row sm:items-center rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+          className="flex flex-col gap-2.5 sm:flex-row sm:items-center rounded-xl border border-[#E2E8F0] bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/50"
         >
           <Input
             value={titleInput}
             onChange={(e) => setTitleInput(e.target.value)}
             placeholder="Đặt tên kịch bản để lưu (VD: Dự toán L/C Tháng 1)..."
-            className="h-9 flex-1 bg-white"
+            className="h-9 flex-1 bg-white dark:bg-slate-900"
             disabled={!currentSimulation || saving}
           />
           <Button
@@ -163,15 +163,15 @@ export function SimulationHistoryCard({
             description="Nhấn Lưu kịch bản hiện tại ở phía trên để lưu bản ghi đầu tiên vào tài khoản của bạn."
           />
         ) : (
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/90 overflow-hidden">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-[#E2E8F0] dark:border-slate-800 overflow-hidden">
             {records.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col gap-3 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 bg-white dark:bg-slate-900 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-navy-900 truncate">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                       {item.title}
                     </span>
                     <Badge variant="navy">{item.contractCurrency}</Badge>

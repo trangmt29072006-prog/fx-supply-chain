@@ -2,128 +2,94 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  DollarSign,
+  Calculator,
+  ChevronRight,
   FileText,
-  Info,
+  Lightbulb,
   RefreshCw,
   ShieldCheck,
-  TrendingUp,
 } from "lucide-react";
-import { Badge, DemoBadge } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/Card";
+import { Badge, DemoBadge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { FxTrendChart } from "@/components/charts/FxTrendChart";
-import {
-  buildCurrencySlices,
-  CurrencyDonutChart,
-} from "@/components/charts/CurrencyDonutChart";
-import {
-  DEMO_RECENT_ACTIVITIES,
-  DEMO_USD_TREND,
-} from "@/data/demoData";
-import {
-  computeContractMetrics,
-  TRADE_TYPE_LABELS,
-} from "@/lib/contracts";
-import {
-  formatCurrencyAmount,
-  formatExchangeRate,
-  formatVnd,
-} from "@/lib/calculations";
+import { DEMO_USD_TREND } from "@/data/demoData";
+import { computeContractMetrics, type Contract } from "@/lib/contracts";
+import { formatCurrencyAmount, formatExchangeRate, formatVnd } from "@/lib/calculations";
 import { useContracts } from "@/hooks/useContracts";
-import { useFxHistory, useFxLatestRates } from "@/hooks/useFxRates";
-import { useAuth } from "@/context/AuthContext";
-import { formatObservationDateVi } from "@/lib/fx/client";
+import { useFxHistory, useFxLatestRates, useVcbRates } from "@/hooks/useFxRates";
+import {
+  formatObservationDateVi,
+  formatReferenceRate,
+  formatRetrievedTimeVi,
+} from "@/lib/fx/client";
 import { cn } from "@/lib/utils";
 
-const DASHBOARD_PAIRS = [
-  "USD/VND",
-  "EUR/VND",
-  "CNY/VND",
-  "JPY/VND",
-  "KRW/VND",
-];
+const DASHBOARD_PAIRS = ["USD/VND"];
 
-const RANGE_OPTIONS = [
-  { days: 7, label: "7D" },
-  { days: 14, label: "14D" },
-  { days: 30, label: "1M" },
-  { days: 90, label: "3M" },
+const TIMEFRAME_TABS = [
+  { key: "7N", days: 7, label: "7 ngày" },
+  { key: "1T", days: 30, label: "30 ngày" },
+  { key: "3T", days: 90, label: "90 ngày" },
 ] as const;
 
-function formatCompactVnd(value: number): string {
-  if (value >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toLocaleString("vi-VN", {
-      maximumFractionDigits: 2,
-    })} tỷ`;
-  }
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toLocaleString("vi-VN", {
-      maximumFractionDigits: 1,
-    })} tr`;
-  }
-  return formatVnd(value);
-}
+const HERO_STEPS = [
+  {
+    label: "1. Nhập đơn",
+    href: "/contracts",
+    icon: FileText,
+  },
+  {
+    label: "2. Tính giá",
+    href: "/import-cost",
+    icon: Calculator,
+  },
+  {
+    label: "3. Khóa rủi ro",
+    href: "/risk-simulator",
+    icon: ShieldCheck,
+  },
+] as const;
 
-function MiniSparkline({
-  color,
-  points,
-}: {
-  color: string;
-  points: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 80 32"
-      className="h-9 w-20 shrink-0 overflow-visible"
-      aria-hidden="true"
-    >
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={points}
-      />
-    </svg>
-  );
+function formatCompactVnd(vnd: number): string {
+  if (!Number.isFinite(vnd) || vnd === 0) return "0 ₫";
+  if (Math.abs(vnd) >= 1_000_000_000) {
+    const billions = vnd / 1_000_000_000;
+    return `${billions.toLocaleString("vi-VN", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })} tỷ ₫`;
+  }
+  if (Math.abs(vnd) >= 1_000_000) {
+    const millions = vnd / 1_000_000;
+    return `${millions.toLocaleString("vi-VN", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 1,
+    })} triệu ₫`;
+  }
+  return formatVnd(vnd);
 }
 
 export function DashboardView() {
-  const router = useRouter();
-  const { user, profile } = useAuth();
   const [selectedDays, setSelectedDays] = React.useState<number>(30);
   const [useDemoChartFallback, setUseDemoChartFallback] = React.useState(false);
 
-  const latestRates = useFxLatestRates(DASHBOARD_PAIRS);
+  const latestUsd = useFxLatestRates(DASHBOARD_PAIRS);
+  const vcbRates = useVcbRates();
   const usdHistory = useFxHistory("USD", "VND", selectedDays);
-  const { contracts, loading: contractsLoading, backendName } = useContracts();
+  const {
+    contracts,
+    loading: contractsLoading,
+    storageMode,
+  } = useContracts();
 
-  const greetingName = React.useMemo(() => {
-    const raw = profile?.fullName?.trim();
-    if (raw) {
-      const parts = raw.split(/\s+/);
-      return parts.slice(-2).join(" ");
-    }
-    if (user?.email) return user.email.split("@")[0];
-    return "Thu Trang";
-  }, [profile, user]);
+  const activeTimeframe =
+    TIMEFRAME_TABS.find((t) => t.days === selectedDays) ?? TIMEFRAME_TABS[1];
 
   const enrichedContracts = React.useMemo(
     () =>
@@ -134,7 +100,8 @@ export function DashboardView() {
     [contracts]
   );
 
-  const activeContracts = React.useMemo(
+  // Các hợp đồng đang mở (chưa tất toán, chưa hủy)
+  const openContracts = React.useMemo(
     () =>
       enrichedContracts.filter(
         ({ contract }) =>
@@ -143,545 +110,609 @@ export function DashboardView() {
     [enrichedContracts]
   );
 
-  const hedgedCount = React.useMemo(
+  // Hợp đồng đến hạn trong 30 ngày tới (bao gồm hợp đồng quá hạn cần xử lý)
+  const dueWithin30Days = React.useMemo(
+    () => openContracts.filter(({ metrics }) => metrics.daysUntilDue <= 30),
+    [openContracts]
+  );
+
+  const dueWithin7Days = React.useMemo(
+    () => openContracts.filter(({ metrics }) => metrics.daysUntilDue <= 7),
+    [openContracts]
+  );
+
+  const due30TotalVnd = React.useMemo(
     () =>
-      activeContracts.filter(({ contract }) => contract.status === "hedged")
+      dueWithin30Days.reduce((sum, { metrics }) => sum + metrics.budgetVnd, 0),
+    [dueWithin30Days]
+  );
+
+  // Hợp đồng mở chưa phòng vệ FX
+  const unhedgedOpen = React.useMemo(
+    () => openContracts.filter(({ contract }) => contract.status !== "hedged"),
+    [openContracts]
+  );
+
+  const hedgedOpenCount = openContracts.length - unhedgedOpen.length;
+
+  const overdueCount = React.useMemo(
+    () =>
+      openContracts.filter(({ metrics }) => metrics.deadlineAlert === "overdue")
         .length,
-    [activeContracts]
+    [openContracts]
   );
 
-  const totalOpenBudgetVnd = React.useMemo(
-    () =>
-      activeContracts.reduce((sum, { metrics }) => sum + metrics.budgetVnd, 0),
-    [activeContracts]
-  );
-
-  const currencySlices = React.useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const { contract, metrics } of activeContracts) {
-      map[contract.currency] = (map[contract.currency] ?? 0) + metrics.budgetVnd;
+  // Đánh giá mức rủi ro tổng thể & tỷ lệ phòng vệ
+  const riskAssessment = React.useMemo(() => {
+    if (openContracts.length === 0) {
+      return {
+        label: "Thấp",
+        tone: "low" as const,
+        pillText: "Chỉ số phòng vệ: 100% · An toàn",
+      };
     }
-    return buildCurrencySlices(map);
-  }, [activeContracts]);
 
-  const urgentContracts = React.useMemo(
-    () =>
-      activeContracts
-        .filter(
-          ({ metrics }) =>
-            metrics.deadlineAlert === "overdue" ||
-            metrics.deadlineAlert === "urgent"
-        )
-        .sort((a, b) => a.metrics.daysUntilDue - b.metrics.daysUntilDue),
-    [activeContracts]
-  );
+    const hedgedPct = Math.round(
+      (hedgedOpenCount / openContracts.length) * 100
+    );
+    const unhedgedRatio = unhedgedOpen.length / openContracts.length;
 
-  const upcomingList = React.useMemo(
-    () =>
-      [...activeContracts]
-        .sort((a, b) => a.metrics.daysUntilDue - b.metrics.daysUntilDue)
-        .slice(0, 4),
-    [activeContracts]
-  );
+    if (overdueCount > 0 || unhedgedRatio >= 0.7) {
+      return {
+        label: "Cao",
+        tone: "high" as const,
+        pillText: `Phòng vệ ${hedgedPct}% · ${unhedgedOpen.length}/${openContracts.length} HĐ chưa khóa FX`,
+      };
+    }
+    if (unhedgedRatio >= 0.3) {
+      return {
+        label: "Trung bình",
+        tone: "medium" as const,
+        pillText: `Chỉ số phòng vệ: ${hedgedPct}% · ${unhedgedOpen.length} HĐ chưa khóa`,
+      };
+    }
+    return {
+      label: "Thấp",
+      tone: "low" as const,
+      pillText: `Chỉ số phòng vệ: ${hedgedPct}% · An toàn`,
+    };
+  }, [
+    openContracts.length,
+    hedgedOpenCount,
+    unhedgedOpen.length,
+    overdueCount,
+  ]);
 
-  const usdQuote =
-    latestRates.data?.quotes.find((q) => q.pair === "USD/VND") ?? null;
-  const usdChange = usdQuote?.change7dPercent ?? null;
+  // Danh sách "Cần xử lý ngay": ưu tiên hợp đồng quá hạn & sắp đến hạn chưa phòng vệ FX
+  const actionItems = React.useMemo(() => {
+    const sorted = [...unhedgedOpen].sort(
+      (a, b) => a.metrics.daysUntilDue - b.metrics.daysUntilDue
+    );
+    return sorted.slice(0, 3);
+  }, [unhedgedOpen]);
 
-  const chartData = React.useMemo(() => {
+  const usdQuote = latestUsd.data?.quotes[0] ?? null;
+  const usdChange7d = usdQuote?.change7dPercent ?? null;
+  const vcbUsdSell =
+    vcbRates.data?.rates.find((r) => r.code === "USD")?.sell ?? null;
+
+  const usdTrendPoints = React.useMemo(() => {
     if (useDemoChartFallback) return DEMO_USD_TREND;
-    const pts = usdHistory.data?.points ?? [];
-    return pts.map((p) => ({
-      date: p.displayDate,
-      rate: p.rate,
-      average: p.average,
+    if (!usdHistory.data || usdHistory.data.status !== "available") return [];
+    return usdHistory.data.points.map((pt) => ({
+      date: pt.displayDate,
+      rate: pt.rate,
+      average: pt.average,
     }));
   }, [usdHistory.data, useDemoChartFallback]);
 
-  const handleRefreshAll = () => {
+  const topUrgentContract: Contract | null = actionItems[0]?.contract ?? null;
+
+  // Hộp "Đề xuất" bằng ngôn ngữ tự nhiên dựa trên dữ liệu thực tế từ Frankfurter API v2
+  const fxInsightText = React.useMemo(() => {
+    const periodPct = usdHistory.data?.periodChangePercent ?? null;
+    const contractRefText = topUrgentContract
+      ? `cho đơn hàng ${topUrgentContract.contractReference} (hạn ${topUrgentContract.paymentDueDate})`
+      : "cho các đơn hàng nhập khẩu sắp thanh toán";
+
+    if (useDemoChartFallback) {
+      return `Đang hiển thị dữ liệu minh họa (DEMO dự phòng). Khi kết nối lại tỷ giá tham chiếu, hãy mô phỏng rủi ro ${contractRefText} để chuẩn bị quỹ dự phòng.`;
+    }
+
+    if (periodPct === null) {
+      return `Theo dõi tỷ giá tham chiếu USD/VND từ Frankfurter API v2 và chủ động mô phỏng kịch bản ±2% đến ±5% ${contractRefText}.`;
+    }
+
+    const absPct = Math.abs(periodPct).toLocaleString("vi-VN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+    if (periodPct > 0.1) {
+      return `Tỷ giá USD/VND biến động +${absPct}% trong ${activeTimeframe.label} qua — khuyến nghị mô phỏng rủi ro hoặc trao đổi ngân hàng khóa tỷ giá kỳ hạn (Forward) ${contractRefText}.`;
+    }
+    if (periodPct < -0.1) {
+      return `Tỷ giá USD/VND giảm ${absPct}% trong ${activeTimeframe.label} qua — thuận lợi cho chi phí nhập khẩu; doanh nghiệp xuất khẩu nên kiểm tra tác động lên khoản thu ${contractRefText}.`;
+    }
+    return `Tỷ giá USD/VND ổn định (${periodPct >= 0 ? "+" : ""}${absPct}%) trong ${activeTimeframe.label} qua — phù hợp để rà soát ngân sách và khóa một phần tỷ giá ${contractRefText}.`;
+  }, [
+    usdHistory.data?.periodChangePercent,
+    activeTimeframe.label,
+    topUrgentContract,
+    useDemoChartFallback,
+  ]);
+
+  const handleRefreshFx = () => {
     setUseDemoChartFallback(false);
-    latestRates.refresh();
+    latestUsd.refresh();
+    vcbRates.refresh();
     usdHistory.refresh();
   };
 
   return (
     <div className="space-y-6">
-      {/* Welcome Header theo định hướng Modern Enterprise SaaS */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-navy-900">
-            Xin chào, {greetingName}!
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Cùng theo dõi tình hình tài chính, biến động tỷ giá trực tiếp và quản trị rủi ro ngoại hối hiệu quả hơn.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="teal" dot>
-            Frankfurter API v2 · Trực tiếp
-          </Badge>
-          <Button
-            size="sm"
-            variant="secondary"
-            leftIcon={
-              <RefreshCw
-                className={cn(
-                  "h-3.5 w-3.5",
-                  (latestRates.loading || usdHistory.loading) && "animate-spin"
-                )}
-              />
-            }
-            onClick={handleRefreshAll}
-          >
-            Làm mới
-          </Button>
-          <LinkButton
-            href="/contracts"
-            variant="primary"
-            size="sm"
-            rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-            className="bg-blue-600 border-blue-600 hover:bg-blue-700"
-          >
-            Hợp đồng
-          </LinkButton>
-        </div>
-      </div>
-
-      {/* Hàng 1: 4 Thẻ KPI màu pastel tinh tế kèm mini sparkline */}
+      {/* 1. HERO BANNER GỌN (~230px TRÊN DESKTOP) — THẤY NGAY BANNER + 3 KPI + ĐẦU BIỂU ĐỒ */}
       <section
-        aria-label="Chỉ số tổng quan tài chính"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        aria-label="Quy trình quản trị tỷ giá 3 bước"
+        className="relative overflow-hidden rounded-2xl border border-[#1E3A8A]/25 bg-[#0F172A] shadow-xs"
       >
-        {/* KPI 1: Tổng giá trị thanh toán FX */}
-        <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 sm:p-5 transition-all hover:shadow-xs">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-xs">
-                <DollarSign className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-600 truncate">
-                  Tổng giá trị thanh toán FX
-                </p>
-                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-navy-900 tabular-nums truncate">
-                  {contractsLoading
-                    ? "Đang tải..."
-                    : formatCompactVnd(totalOpenBudgetVnd)}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-end justify-between gap-2">
-            <span className="text-[11px] font-medium text-blue-700">
-              {backendName === "supabase" ? "Supabase Cloud" : "Kho cục bộ"} ·{" "}
-              {activeContracts.length} HĐ mở
-            </span>
-            <MiniSparkline
-              color="#2563EB"
-              points="2,26 16,22 28,24 42,15 56,17 70,9 78,6"
-            />
-          </div>
-        </div>
+        {/* Ảnh nền cảng container & thẻ tỷ giá phủ kín banner */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/dashboard-hero.png"
+          alt="Cảng vận tải biển quốc tế và dữ liệu tỷ giá USD sang VND"
+          className="absolute inset-0 h-full w-full object-cover object-right select-none"
+        />
 
-        {/* KPI 2: Tỷ giá tham chiếu USD/VND (API thật) */}
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 sm:p-5 transition-all hover:shadow-xs">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-600 truncate">
-                  Tỷ giá USD/VND (API v2)
-                </p>
-                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-navy-900 tabular-nums truncate">
-                  {latestRates.loading && !usdQuote
-                    ? "..."
-                    : usdQuote?.rate
-                      ? `${formatExchangeRate(usdQuote.rate, "VND")} ₫`
-                      : "—"}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-end justify-between gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold tabular-nums",
-                usdChange !== null && usdChange > 0
-                  ? "text-rose-600"
-                  : "text-emerald-700"
+        {/* Lớp phủ gradient tối từ trái sang phải giúp chữ trắng sắc nét */}
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/95 via-[#1D4ED8]/55 to-transparent"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/60 via-transparent to-[#0F172A]/20 sm:hidden"
+          aria-hidden="true"
+        />
+
+        {/* Nội dung chính nửa bên trái banner (compact height ~225px-245px trên desktop) */}
+        <div className="relative z-10 flex flex-col justify-between gap-3.5 p-5 sm:px-7 sm:py-5.5 max-w-[660px]">
+          <div className="space-y-2">
+            {/* Nhãn trạng thái thực tế ngắn gọn thay cho khẩu hiệu quảng cáo */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-slate-100 backdrop-blur-md">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {vcbRates.data?.isLive || latestUsd.data
+                  ? "Cập nhật tỷ giá hôm nay · Live"
+                  : "Đang đồng bộ tỷ giá trực tiếp"}
+              </span>
+              {storageMode !== "supabase" && (
+                <span className="inline-flex items-center rounded-full border border-amber-300/35 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 backdrop-blur-md">
+                  {storageMode === "demo_presentation"
+                    ? "Trình diễn DEMO"
+                    : "Hợp đồng mẫu DEMO"}
+                </span>
               )}
-            >
-              {usdChange !== null ? (
-                <>
-                  {usdChange > 0 ? (
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  ) : (
-                    <ArrowDownRight className="h-3.5 w-3.5" />
+            </div>
+
+            <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-white leading-snug">
+              Quản trị tỷ giá &amp; Chi phí nhập khẩu
+            </h1>
+
+            <p className="text-xs sm:text-sm leading-relaxed text-blue-100/90 max-w-lg">
+              Theo dõi tỷ giá thực tế, tính giá vốn về kho và phòng vệ rủi ro
+              trong 3 bước.
+            </p>
+          </div>
+
+          {/* 3 nút bước kính mờ + nút trắng CTA gọn gàng */}
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            {HERO_STEPS.map((step, index) => {
+              const StepIcon = step.icon;
+              return (
+                <React.Fragment key={step.label}>
+                  <Link
+                    href={step.href}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/12 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-white/22 hover:border-white/40"
+                  >
+                    <StepIcon className="h-3.5 w-3.5 text-blue-200 shrink-0" />
+                    <span>{step.label}</span>
+                  </Link>
+                  {index < HERO_STEPS.length - 1 && (
+                    <ChevronRight
+                      className="hidden sm:block h-3.5 w-3.5 text-white/40 shrink-0"
+                      aria-hidden="true"
+                    />
                   )}
-                  {usdChange > 0 ? "+" : ""}
-                  {usdChange.toFixed(2)}% (7N)
-                </>
-              ) : (
-                formatObservationDateVi(usdQuote?.observationDate ?? null)
-              )}
-            </span>
-            <MiniSparkline
-              color="#10B981"
-              points="2,24 18,20 30,22 45,14 60,16 78,10"
-            />
-          </div>
-        </div>
+                </React.Fragment>
+              );
+            })}
 
-        {/* KPI 3: Thanh toán sắp đến hạn */}
-        <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-4 sm:p-5 transition-all hover:shadow-xs">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs">
-                <CalendarClock className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-600 truncate">
-                  Thanh toán sắp đến hạn
-                </p>
-                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-navy-900 tabular-nums">
-                  {contractsLoading ? "..." : `${urgentContracts.length} khoản mục`}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-amber-800">
-              Quá hạn hoặc trong 7 ngày tới
-            </span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-amber-400/70 text-amber-600">
-              <Clock className="h-4 w-4" />
-            </span>
-          </div>
-        </div>
-
-        {/* KPI 4: Hợp đồng hiệu lực */}
-        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 p-4 sm:p-5 transition-all hover:shadow-xs">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xs">
-                <FileText className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-600 truncate">
-                  Hợp đồng hiệu lực
-                </p>
-                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-navy-900 tabular-nums">
-                  {contractsLoading ? "..." : `${activeContracts.length} hợp đồng`}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-end justify-between gap-2">
-            <span className="text-[11px] font-medium text-indigo-700">
-              {hedgedCount} hợp đồng đã phòng vệ
-            </span>
-            <MiniSparkline
-              color="#6366F1"
-              points="2,28 14,22 26,25 40,18 54,14 66,16 78,8"
-            />
+            <Link
+              href="/import-cost"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-1.5 text-xs sm:text-sm font-semibold text-[#0F172A] shadow-sm transition-colors hover:bg-blue-50 sm:ml-1"
+            >
+              <span>Bắt đầu tính giá nhập</span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#2563EB]" />
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Hàng 2: Bento Grid 3 cột (Biểu đồ USD/VND + Donut cơ cấu tiền tệ + Cảnh báo & Lịch thanh toán) */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Cột trái (5/12): Biến động tỷ giá USD/VND */}
-        <Card className="xl:col-span-5 flex flex-col">
-          <CardHeader className="gap-3">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-blue-600 shrink-0" />
-              <CardTitle>Biến động tỷ giá USD/VND</CardTitle>
-            </div>
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-              {RANGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.days}
-                  type="button"
-                  onClick={() => {
-                    setUseDemoChartFallback(false);
-                    setSelectedDays(opt.days);
-                  }}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
-                    selectedDays === opt.days
-                      ? "bg-blue-600 text-white shadow-2xs"
-                      : "text-slate-600 hover:text-navy-900"
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </CardHeader>
+      {/* 2. 3 THẺ KPI CHUẨN FINTECH (STRIPE / LINEAR / WISE — TỐI GIẢN, SẮC NÉT, KHÔNG KHUNG ICON RƯỜM RÀ) */}
+      <section
+        aria-label="Chỉ số cốt lõi hôm nay"
+        className="grid grid-cols-1 gap-4 md:grid-cols-3"
+      >
+        {/* KPI 1: USD/VND hôm nay */}
+        <Card className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              USD/VND hôm nay
+            </span>
+            {!latestUsd.loading && !latestUsd.error && usdChange7d !== null && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums whitespace-nowrap",
+                  usdChange7d > 0
+                    ? "bg-[#FEF2F2] text-[#DC2626] dark:bg-red-950/60 dark:text-red-300"
+                    : "bg-[#ECFDF5] text-[#047857] dark:bg-emerald-950/60 dark:text-emerald-300"
+                )}
+              >
+                {usdChange7d > 0 ? (
+                  <ArrowUpRight className="h-3 w-3" />
+                ) : (
+                  <ArrowDownRight className="h-3 w-3" />
+                )}
+                {usdChange7d > 0 ? "+" : ""}
+                {usdChange7d.toFixed(2).replace(".", ",")}% (7N)
+              </span>
+            )}
+          </div>
 
-          <CardContent className="flex-1 flex flex-col justify-between gap-3">
-            {usdHistory.loading && chartData.length === 0 ? (
-              <div className="h-64 animate-pulse rounded-xl bg-slate-100" />
+          <div className="font-mono text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+            {latestUsd.loading
+              ? "Đang tải..."
+              : latestUsd.error || !usdQuote || usdQuote.status !== "available"
+                ? "Không khả dụng"
+                : `${formatReferenceRate(usdQuote.rate, "VND")} ₫`}
+          </div>
+
+          <p className="text-xs leading-snug text-slate-500 dark:text-slate-400">
+            {latestUsd.error ? (
+              "Chưa kết nối được Frankfurter API v2"
+            ) : vcbUsdSell !== null ? (
+              <>
+                Frankfurter v2 · Bán VCB:{" "}
+                <span className="font-mono font-medium text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                  {formatExchangeRate(vcbUsdSell, "VND")} ₫
+                </span>
+              </>
+            ) : (
+              `Tham chiếu Frankfurter · ${formatObservationDateVi(usdQuote?.observationDate ?? null)}`
+            )}
+          </p>
+        </Card>
+
+        {/* KPI 2: Sắp thanh toán */}
+        <Card className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Sắp thanh toán (30 ngày)
+            </span>
+            {!contractsLoading && dueWithin7Days.length > 0 && (
+              <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 tabular-nums whitespace-nowrap">
+                {dueWithin7Days.length} đơn ≤ 7N
+              </span>
+            )}
+          </div>
+
+          <div className="font-mono text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+            {contractsLoading ? "Đang tải..." : formatCompactVnd(due30TotalVnd)}
+          </div>
+
+          <p className="text-xs leading-snug text-slate-500 dark:text-slate-400">
+            {contractsLoading
+              ? "Đang đồng bộ danh sách hợp đồng..."
+              : `${dueWithin30Days.length} đơn hàng đến hạn thanh toán`}
+          </p>
+        </Card>
+
+        {/* KPI 3: Mức rủi ro hiện tại */}
+        <Card className="p-4 sm:p-5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Mức rủi ro hiện tại
+            </span>
+            {!contractsLoading && (
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  riskAssessment.tone === "high"
+                    ? "bg-[#EF4444]"
+                    : riskAssessment.tone === "medium"
+                      ? "bg-amber-500"
+                      : "bg-[#0D9488]"
+                )}
+              />
+            )}
+          </div>
+
+          <div className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            {contractsLoading ? "Đang đánh giá..." : riskAssessment.label}
+          </div>
+
+          <p className="text-xs leading-snug text-slate-500 dark:text-slate-400 tabular-nums">
+            {contractsLoading ? "Đang tính tỷ lệ phòng vệ..." : riskAssessment.pillText}
+          </p>
+        </Card>
+      </section>
+
+      {/* 3. HÀNG DƯỚI 2 CỘT: BIỂU ĐỒ DIỄN BIẾN USD/VND + ĐỀ XUẤT (TRÁI) & CẦN XỬ LÝ NGAY (PHẢI) */}
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Cột trái: Diễn biến tỷ giá USD/VND (7N / 1T / 3T) + Hộp Đề xuất */}
+        <Card className="xl:col-span-7 p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                  Diễn biến tỷ giá USD/VND ({activeTimeframe.label})
+                </h2>
+                {useDemoChartFallback && <DemoBadge label="DEMO dự phòng" />}
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {useDemoChartFallback
+                  ? "Đang hiển thị dữ liệu mẫu (DEMO) vì chưa kết nối được API."
+                  : `Nguồn: Frankfurter API v2 · Quan sát ${formatObservationDateVi(usdHistory.data?.metadata.observationDate ?? null)} · Tải lúc ${formatRetrievedTimeVi(usdHistory.data?.metadata.retrievedAt ?? null)}`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Bộ chuyển khung thời gian 7N / 1T / 3T */}
+              <div
+                className="inline-flex items-center rounded-xl border border-[#E2E8F0] bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800"
+                role="group"
+                aria-label="Chọn khung thời gian biểu đồ tỷ giá"
+              >
+                {TIMEFRAME_TABS.map((tab) => {
+                  const active = selectedDays === tab.days;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setUseDemoChartFallback(false);
+                        setSelectedDays(tab.days);
+                      }}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                        active
+                          ? "bg-[#2563EB] text-white shadow-2xs"
+                          : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                      )}
+                    >
+                      {tab.key}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRefreshFx}
+                disabled={usdHistory.loading}
+                className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Làm mới tỷ giá"
+                aria-label="Làm mới tỷ giá"
+              >
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5",
+                    usdHistory.loading && "animate-spin"
+                  )}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Biểu đồ diện tích Cobalt Blue */}
+          <div>
+            {usdHistory.loading && !useDemoChartFallback ? (
+              <div className="h-[245px] rounded-xl border border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40 animate-pulse flex items-center justify-center text-xs text-slate-400">
+                Đang tải dữ liệu lịch sử USD/VND ({activeTimeframe.label})...
+              </div>
             ) : usdHistory.error && !useDemoChartFallback ? (
-              <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
-                <p>Chưa tải được chuỗi lịch sử từ Frankfurter API v2.</p>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleRefreshAll}
-                  >
-                    Thử lại
-                  </Button>
+              <div className="space-y-3">
+                <ErrorState
+                  title="Không thể tải biểu đồ tỷ giá USD/VND"
+                  description={usdHistory.error}
+                  onRetry={handleRefreshFx}
+                />
+                <div className="flex justify-center">
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setUseDemoChartFallback(true)}
                   >
-                    Xem dữ liệu DEMO
+                    Xem dữ liệu minh họa dự phòng (DEMO)
                   </Button>
                 </div>
               </div>
-            ) : (
-              <FxTrendChart
-                data={chartData}
-                height={255}
-                unit="₫"
-                seriesLabel={
-                  useDemoChartFallback
-                    ? "Tỷ giá minh họa (DEMO)"
-                    : "Tỷ giá tham chiếu USD/VND"
+            ) : usdTrendPoints.length === 0 ? (
+              <EmptyState
+                title="Chưa có dữ liệu lịch sử cho khung thời gian này"
+                description="Vui lòng nhấn Làm mới để thử tải lại từ Frankfurter API v2."
+                action={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleRefreshFx}
+                  >
+                    Thử tải lại
+                  </Button>
                 }
-                averageLabel="Trung bình kỳ"
               />
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
-              <span>
-                Nguồn:{" "}
-                <strong className="text-teal-700">
-                  {useDemoChartFallback ? "Dữ liệu DEMO dự phòng" : "Frankfurter API v2"}
-                </strong>
-              </span>
-              <span>
-                Cập nhật:{" "}
-                {formatObservationDateVi(
-                  usdHistory.data?.metadata.observationDate ?? null
+            ) : (
+              <div className="space-y-2">
+                {usdHistory.data?.latestRate && !useDemoChartFallback && (
+                  <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 font-mono font-semibold text-slate-900 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                      <span className="h-2 w-2 rounded-full bg-[#2563EB]" />
+                      Hôm nay:{" "}
+                      {formatReferenceRate(usdHistory.data.latestRate, "VND")} ₫
+                    </span>
+                    {usdHistory.data.periodChangePercent !== null && (
+                      <span
+                        className={cn(
+                          "font-mono font-semibold",
+                          usdHistory.data.periodChangePercent > 0
+                            ? "text-[#EF4444] dark:text-red-400"
+                            : "text-[#0D9488] dark:text-teal-400"
+                        )}
+                      >
+                        ({usdHistory.data.periodChangePercent > 0 ? "+" : ""}
+                        {usdHistory.data.periodChangePercent
+                          .toFixed(2)
+                          .replace(".", ",")}
+                        %)
+                      </span>
+                    )}
+                  </div>
                 )}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Cột giữa (4/12): Cơ cấu thanh toán theo tiền tệ (Donut Chart từ HĐ thực tế) */}
-        <Card className="xl:col-span-4 flex flex-col">
-          <CardHeader>
-            <div>
-              <CardTitle>Cơ cấu thanh toán theo tiền tệ</CardTitle>
-              <CardDescription className="mt-0.5">
-                Phân bổ tỷ trọng theo danh mục hợp đồng mở hiện tại.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col justify-center">
-            <CurrencyDonutChart
-              slices={currencySlices}
-              centerLabel={formatCompactVnd(totalOpenBudgetVnd)}
-              centerSublabel={`${activeContracts.length} HĐ mở`}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Cột phải (3/12): Cảnh báo rủi ro tỷ giá + Lịch thanh toán sắp đến hạn */}
-        <div className="xl:col-span-3 flex flex-col gap-4">
-          {/* Cảnh báo rủi ro tỷ giá */}
-          <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-rose-700 font-semibold text-xs">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>Cảnh báo rủi ro tỷ giá</span>
+                <FxTrendChart
+                  data={usdTrendPoints}
+                  unit="VND"
+                  height={230}
+                  seriesLabel={
+                    useDemoChartFallback
+                      ? "Tỷ giá minh họa (DEMO)"
+                      : "Tỷ giá tham chiếu USD/VND"
+                  }
+                  yAxisOrientation="right"
+                />
               </div>
-              <Link
-                href="/risk-simulator"
-                className="text-[11px] font-semibold text-rose-700 hover:underline whitespace-nowrap"
-              >
-                Xem chi tiết →
-              </Link>
-            </div>
-            <p className="text-xs leading-relaxed text-rose-950">
-              {urgentContracts.length > 0
-                ? `Hiện có ${urgentContracts.length} hợp đồng quá hạn hoặc sắp đến hạn ≤ 7 ngày. Nên mô phỏng biên độ ±2% đến ±5% trước khi chốt ngoại tệ.`
-                : "Chưa có khoản thanh toán khẩn cấp trong 7 ngày tới. Theo dõi sát biến động USD/VND."}
-            </p>
+            )}
           </div>
 
-          {/* Lịch thanh toán sắp đến hạn */}
-          <Card className="flex-1">
-            <CardHeader className="py-3.5 px-4">
-              <CardTitle className="text-sm">Lịch thanh toán sắp đến hạn</CardTitle>
-              <Link
-                href="/contracts"
-                className="text-[11px] font-semibold text-blue-600 hover:underline whitespace-nowrap"
-              >
-                Xem tất cả →
-              </Link>
-            </CardHeader>
-            <CardContent className="p-3 space-y-2">
-              {upcomingList.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-500">
-                  Không có hợp đồng mở sắp đến hạn.
-                </p>
-              ) : (
-                upcomingList.map(({ contract, metrics }) => {
-                  const isOverdue = metrics.daysUntilDue < 0;
-                  const isUrgent =
-                    metrics.daysUntilDue >= 0 && metrics.daysUntilDue <= 7;
-                  return (
-                    <button
-                      key={contract.id}
-                      type="button"
-                      onClick={() => router.push(`/contracts/${contract.id}`)}
-                      className="w-full rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 text-left transition-colors hover:border-blue-200 hover:bg-blue-50/40 cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] text-slate-500">
-                          {contract.paymentDueDate}
-                        </span>
-                        <span className="font-mono text-xs font-bold text-navy-900 tabular-nums">
-                          {formatCurrencyAmount(
-                            contract.contractAmount,
-                            contract.currency
-                          )}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-2">
-                        <span className="text-xs text-slate-600 truncate">
-                          {TRADE_TYPE_LABELS[contract.tradeType]} ·{" "}
-                          {contract.supplier}
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
-                            isOverdue
-                              ? "bg-rose-100 text-rose-700"
-                              : isUrgent
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-emerald-100 text-emerald-700"
-                          )}
-                        >
-                          {isOverdue
-                            ? `Quá ${Math.abs(metrics.daysUntilDue)} ngày`
-                            : `Còn ${metrics.daysUntilDue} ngày`}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
-      {/* Hàng 3: Hoạt động gần đây (DEMO) + Tổng quan nhanh tỷ giá trực tiếp */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Hoạt động gần đây (DEMO) */}
-        <Card className="xl:col-span-6">
-          <CardHeader className="py-3.5">
-            <div className="flex items-center gap-2">
-              <CardTitle>Hoạt động gần đây</CardTitle>
-              <DemoBadge label="DEMO" />
+          {/* Hộp "Đề xuất" bằng ngôn ngữ tự nhiên màu Teal dịu */}
+          <div className="flex items-start gap-3 rounded-xl border border-[#CCFBF1] bg-[#F0FDFA] px-4 py-3 text-xs leading-relaxed text-[#134E4A] dark:border-teal-900/70 dark:bg-teal-950/40 dark:text-teal-200">
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#0D9488] dark:text-teal-400" />
+            <div>
+              <strong className="font-semibold">Đề xuất: </strong>
+              <span>{fxInsightText}</span>{" "}
+              <span className="opacity-75">
+                (Gợi ý hỗ trợ theo quy tắc, không phải dự báo tỷ giá.)
+              </span>
             </div>
-            <Link
-              href="/contracts"
-              className="text-xs font-semibold text-blue-600 hover:underline"
-            >
-              Xem tất cả →
-            </Link>
-          </CardHeader>
-          <CardContent className="p-0 divide-y divide-slate-100">
-            {DEMO_RECENT_ACTIVITIES.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {item.category === "Tỷ giá" ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : item.category === "Thanh toán" ? (
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-                  ) : (
-                    <Info className="h-4 w-4 shrink-0 text-blue-600" />
-                  )}
-                  <span className="text-slate-700 truncate font-medium">
-                    {item.title}
-                  </span>
-                </div>
-                <span className="shrink-0 text-[11px] text-slate-400">
-                  {item.time}
-                </span>
-              </div>
-            ))}
-          </CardContent>
+          </div>
         </Card>
 
-        {/* Tổng quan nhanh: 5 cặp tỷ giá trực tiếp */}
-        <Card className="xl:col-span-6">
-          <CardHeader className="py-3.5">
-            <div className="flex items-center gap-2">
-              <CardTitle>Tổng quan nhanh ngoại tệ</CardTitle>
-              <Badge variant="teal">Live API v2</Badge>
+        {/* Cột phải: Khung "Cần xử lý ngay" cho các hợp đồng sắp đến hạn kèm nút "Mô phỏng ngay ->" */}
+        <Card className="xl:col-span-5 p-5 sm:p-6 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                  Cần xử lý ngay
+                </h2>
+                {!contractsLoading && (
+                  <Badge variant="neutral">
+                    {unhedgedOpen.length} việc cần làm
+                  </Badge>
+                )}
+              </div>
+              {storageMode !== "supabase" && <DemoBadge label="DEMO" />}
             </div>
-            <Link
-              href="/exchange-rates"
-              className="text-xs font-semibold text-blue-600 hover:underline"
-            >
-              Vietcombank & Biểu đồ →
-            </Link>
-          </CardHeader>
-          <CardContent className="p-0 divide-y divide-slate-100">
-            {DASHBOARD_PAIRS.map((pair) => {
-              const q = latestRates.data?.quotes.find((x) => x.pair === pair);
-              const change = q?.change7dPercent ?? null;
-              return (
-                <div
-                  key={pair}
-                  className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
-                >
-                  <span className="font-medium text-slate-600">
-                    Tỷ giá {pair} (Tham chiếu)
-                  </span>
-                  <div className="flex items-center gap-4">
-                    <span className="font-mono text-sm font-bold text-navy-900 tabular-nums">
-                      {latestRates.loading && !q
-                        ? "..."
-                        : q?.rate
-                          ? `${formatExchangeRate(q.rate, "VND")} ₫`
-                          : "—"}
-                    </span>
-                    <span
-                      className={cn(
-                        "w-16 text-right font-mono text-[11px] font-semibold tabular-nums",
-                        change === null
-                          ? "text-slate-400"
-                          : change > 0
-                            ? "text-rose-600"
-                            : change < 0
-                              ? "text-emerald-600"
-                              : "text-slate-500"
-                      )}
+
+            {contractsLoading ? (
+              <LoadingState variant="table" />
+            ) : actionItems.length === 0 ? (
+              <EmptyState
+                title="Không có hợp đồng cần xử lý gấp"
+                description="Tất cả các hợp đồng đang mở đều đã được khóa phòng vệ FX hoặc đã tất toán."
+                action={
+                  <LinkButton href="/contracts" size="sm" variant="secondary">
+                    Xem danh sách hợp đồng
+                  </LinkButton>
+                }
+              />
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {actionItems.map(({ contract, metrics }) => {
+                  const isOverdue = metrics.deadlineAlert === "overdue";
+                  return (
+                    <div
+                      key={contract.id}
+                      className="space-y-2 py-3.5 first:pt-1 last:pb-1"
                     >
-                      {change === null
-                        ? "—"
-                        : `${change > 0 ? "▲ +" : change < 0 ? "▼ " : ""}${change.toFixed(2)}%`}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
+                      <div className="flex items-start justify-between gap-3">
+                        <Link
+                          href={`/contracts/${contract.id}`}
+                          className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 hover:text-[#2563EB] dark:text-white dark:hover:text-blue-400"
+                        >
+                          {contract.supplier}
+                        </Link>
+                        <div className="shrink-0 text-right">
+                          <div className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                            {formatCompactVnd(metrics.budgetVnd)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-mono whitespace-nowrap">
+                            {contract.contractReference}
+                          </span>
+                          <span>·</span>
+                          <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                            {formatCurrencyAmount(
+                              contract.contractAmount,
+                              contract.currency
+                            )}
+                          </span>
+                          <span>·</span>
+                          <span
+                            className={cn(
+                              "font-medium whitespace-nowrap",
+                              isOverdue
+                                ? "text-[#EF4444] dark:text-red-400"
+                                : metrics.daysUntilDue <= 7
+                                  ? "text-amber-700 dark:text-amber-400"
+                                  : "text-slate-500 dark:text-slate-400"
+                            )}
+                          >
+                            {isOverdue
+                              ? `Quá hạn ${Math.abs(metrics.daysUntilDue)}N`
+                              : `Hạn ${metrics.daysUntilDue}N`}
+                          </span>
+                        </div>
+
+                        <LinkButton
+                          href={`/risk-simulator?contractId=${contract.id}`}
+                          size="sm"
+                          variant="secondary"
+                          rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                          className="shrink-0 whitespace-nowrap border-[#E2E8F0] hover:border-[#2563EB] hover:text-[#2563EB] dark:border-slate-700 dark:hover:border-blue-500 dark:hover:text-blue-400"
+                        >
+                          Mô phỏng ngay
+                        </LinkButton>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800 flex items-center justify-center">
+            <Link
+              href="/contracts"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline dark:text-blue-400"
+            >
+              <span>Xem tất cả công việc ({unhedgedOpen.length})</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </Card>
       </section>
     </div>

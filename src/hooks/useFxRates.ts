@@ -11,6 +11,7 @@ import type {
   FxHistoryResponse,
   FxLatestRatesResponse,
 } from "@/lib/fx/types";
+import type { VcbRatesResponse } from "@/lib/fx/vcbService";
 
 interface AsyncHookState<T> {
   data: T | null;
@@ -166,6 +167,64 @@ export function useFxHistory(
       cancelled = true;
     };
   }, [base, quote, days, provider, refreshTick]);
+
+  const refresh = React.useCallback(() => {
+    setRefreshTick((t) => t + 1);
+  }, []);
+
+  return { data, loading, error, refresh };
+}
+
+/**
+ * Hook tải tỷ giá mua/bán trực tiếp từ Vietcombank XML thông qua API nội bộ /api/fx/vcb.
+ */
+export function useVcbRates(): AsyncHookState<VcbRatesResponse> {
+  const [data, setData] = React.useState<VcbRatesResponse | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const isForceRefresh = refreshTick > 0;
+    const url = isForceRefresh ? "/api/fx/vcb?refresh=1" : "/api/fx/vcb";
+
+    setLoading(true);
+    setError(null);
+
+    fetch(url, { cache: "no-store" })
+      .then(async (res) => {
+        const body = (await res.json()) as VcbRatesResponse & {
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(
+            body.error || "Không thể tải tỷ giá trực tiếp từ Vietcombank."
+          );
+        }
+        return body;
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setData(res);
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Không thể tải tỷ giá trực tiếp từ Vietcombank."
+          );
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTick]);
 
   const refresh = React.useCallback(() => {
     setRefreshTick((t) => t + 1);

@@ -2,88 +2,53 @@
 
 import * as React from "react";
 
-export type ThemePreference = "light" | "dark" | "system";
-export type ResolvedTheme = "light" | "dark";
+export type ThemeMode = "light" | "dark";
 
 const THEME_STORAGE_KEY = "fx_supply_chain_theme_v1";
 
 interface ThemeContextValue {
-  theme: ThemePreference;
-  resolvedTheme: ResolvedTheme;
-  setTheme: (next: ThemePreference) => void;
-  cycleTheme: () => void;
+  theme: ThemeMode;
+  setTheme: (next: ThemeMode) => void;
+  toggleTheme: () => void;
 }
 
-const ThemeContext = React.createContext<ThemeContextValue>({
-  theme: "system",
-  resolvedTheme: "light",
-  setTheme: () => undefined,
-  cycleTheme: () => undefined,
-});
+const ThemeContext = React.createContext<ThemeContextValue | null>(null);
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
-function applyThemeToDocument(resolved: ResolvedTheme) {
+function applyThemeToDom(mode: ThemeMode) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  if (resolved === "dark") {
+  root.classList.add("theme-switching");
+  if (mode === "dark") {
     root.classList.add("dark");
     root.style.colorScheme = "dark";
   } else {
     root.classList.remove("dark");
     root.style.colorScheme = "light";
   }
+  // Ép trình duyệt áp dụng màu mới đồng bộ trong cùng 1 khung hình trước khi bật lại transition
+  void window.getComputedStyle(root).backgroundColor;
+  window.requestAnimationFrame(() => {
+    root.classList.remove("theme-switching");
+  });
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = React.useState<ThemePreference>("system");
-  const [resolvedTheme, setResolvedTheme] =
-    React.useState<ResolvedTheme>("light");
+  const [theme, setThemeState] = React.useState<ThemeMode>("light");
 
-  // Khởi tạo từ localStorage khi mount trên trình duyệt
   React.useEffect(() => {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      const initial: ThemePreference =
-        saved === "light" || saved === "dark" || saved === "system"
-          ? saved
-          : "system";
+      const initial: ThemeMode = saved === "dark" ? "dark" : "light";
       setThemeState(initial);
-      const resolved = initial === "system" ? getSystemTheme() : initial;
-      setResolvedTheme(resolved);
-      applyThemeToDocument(resolved);
+      applyThemeToDom(initial);
     } catch {
-      const resolved = getSystemTheme();
-      setResolvedTheme(resolved);
-      applyThemeToDocument(resolved);
+      applyThemeToDom("light");
     }
   }, []);
 
-  // Lắng nghe thay đổi chế độ sáng/tối của hệ điều hành khi đang ở System Default
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => {
-      if (theme === "system") {
-        const nextResolved = media.matches ? "dark" : "light";
-        setResolvedTheme(nextResolved);
-        applyThemeToDocument(nextResolved);
-      }
-    };
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }, [theme]);
-
-  const setTheme = React.useCallback((next: ThemePreference) => {
+  const setTheme = React.useCallback((next: ThemeMode) => {
     setThemeState(next);
-    const nextResolved = next === "system" ? getSystemTheme() : next;
-    setResolvedTheme(nextResolved);
-    applyThemeToDocument(nextResolved);
+    applyThemeToDom(next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
@@ -91,15 +56,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const cycleTheme = React.useCallback(() => {
-    const next: ThemePreference =
-      theme === "light" ? "dark" : theme === "dark" ? "system" : "light";
-    setTheme(next);
-  }, [theme, setTheme]);
+  const toggleTheme = React.useCallback(() => {
+    setThemeState((prev) => {
+      const next: ThemeMode = prev === "light" ? "dark" : "light";
+      applyThemeToDom(next);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+      }
+      return next;
+    });
+  }, []);
 
   const value = React.useMemo(
-    () => ({ theme, resolvedTheme, setTheme, cycleTheme }),
-    [theme, resolvedTheme, setTheme, cycleTheme]
+    () => ({ theme, setTheme, toggleTheme }),
+    [theme, setTheme, toggleTheme]
   );
 
   return (
@@ -108,5 +80,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useTheme(): ThemeContextValue {
-  return React.useContext(ThemeContext);
+  const ctx = React.useContext(ThemeContext);
+  if (!ctx) {
+    throw new Error("useTheme phải được gọi bên trong ThemeProvider.");
+  }
+  return ctx;
 }

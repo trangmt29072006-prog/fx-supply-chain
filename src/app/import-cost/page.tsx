@@ -5,34 +5,30 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
-  Download,
-  RefreshCw,
   RotateCcw,
+  Search,
+  Shield,
+  Ship,
 } from "lucide-react";
 import { PageHeader } from "@/components/navigation/PageHeader";
 import { Badge, DemoBadge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Input, Label, Select } from "@/components/ui/Form";
 import { LoadingState } from "@/components/ui/States";
-import { getDemoScenarioById } from "@/lib/demo/presentationMode";
-import { HsCodeLookupPanel } from "@/components/import-cost/HsCodeLookupPanel";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/Card";
-import { FormField, Input, Select } from "@/components/ui/Form";
 import {
   calculateImportCost,
   formatExchangeRate,
   formatVnd,
   IMPORT_COST_MVP_DISCLAIMER,
+  roundVnd,
   type CostCurrencyMode,
   type ImportTaxInputMode,
 } from "@/lib/calculations";
+import { HS_CODE_PRESETS } from "@/data/hsCodes";
+import { getDemoScenarioById } from "@/lib/demo/presentationMode";
 import { useFxLatestRates } from "@/hooks/useFxRates";
 import { formatObservationDateVi } from "@/lib/fx/client";
 import { cn } from "@/lib/utils";
@@ -44,6 +40,15 @@ const SUPPORTED_IMPORT_PAIRS = [
   "JPY/VND",
   "KRW/VND",
 ];
+
+const UNIT_OPTIONS = [
+  "Tấn (Tons)",
+  "Bộ (Sets)",
+  "Chiếc (Pcs)",
+  "Cuộn (Rolls)",
+  "Thùng (Cartons)",
+  "Phuy (Drums)",
+] as const;
 
 function parseNumericField(raw: string, allowEmptyAsZero = false): number {
   const cleaned = raw.trim().replace(",", ".");
@@ -60,60 +65,83 @@ function ImportCostContent() {
 
   const liveRatesHook = useFxLatestRates(SUPPORTED_IMPORT_PAIRS);
 
-  const [productName, setProductName] = React.useState(
-    activeDemoScenario?.productName ?? "Linh kiện bảng mạch công nghiệp"
+  // Thẻ 1: Chọn mã HS & Thuế
+  const [selectedHsCode, setSelectedHsCode] = React.useState<string>("3901.20");
+  const [hsSearch, setHsSearch] = React.useState<string>("");
+  const [productName, setProductName] = React.useState<string>(
+    activeDemoScenario?.productName ?? HS_CODE_PRESETS[0].productName
   );
+  const [importTax, setImportTax] = React.useState<string>(
+    activeDemoScenario
+      ? String(activeDemoScenario.importTaxVnd)
+      : String(HS_CODE_PRESETS[0].mfnDutyPercent)
+  );
+  const [importTaxMode, setImportTaxMode] = React.useState<ImportTaxInputMode>(
+    activeDemoScenario ? "VND" : "PERCENT"
+  );
+
+  // Thẻ 2: Giá trị đơn hàng + công tắc Live FX
   const [contractCurrency, setContractCurrency] = React.useState<string>(
     activeDemoScenario?.currency ?? "USD"
   );
-  const [contractValue, setContractValue] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.contractValue) : "85000"
+  const [contractValue, setContractValue] = React.useState<string>(
+    activeDemoScenario ? String(activeDemoScenario.contractValue) : "95200"
   );
-  const [exchangeRate, setExchangeRate] = React.useState(
+  const [quantity, setQuantity] = React.useState<string>(
+    activeDemoScenario ? String(activeDemoScenario.quantity) : "500"
+  );
+  const [unitLabel, setUnitLabel] = React.useState<string>(
+    HS_CODE_PRESETS[0].defaultUnit
+  );
+  const [useLiveFx, setUseLiveFx] = React.useState<boolean>(true);
+  const [manualExchangeRate, setManualExchangeRate] = React.useState<string>(
     activeDemoScenario
       ? String(activeDemoScenario.referenceRateFallback)
       : "26016"
   );
-  const [shippingCost, setShippingCost] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.shippingCostVnd) : "95000000"
+
+  // Thẻ 3: Vận chuyển & Bảo hiểm + Phí khác + Ngân sách tùy chọn
+  const [shippingCost, setShippingCost] = React.useState<string>(
+    activeDemoScenario ? String(activeDemoScenario.shippingCostVnd) : "3800"
   );
   const [shippingCurrency, setShippingCurrency] =
-    React.useState<CostCurrencyMode>("VND");
-  const [insuranceCost, setInsuranceCost] = React.useState(
-    activeDemoScenario
-      ? String(activeDemoScenario.insuranceCostVnd)
-      : "18000000"
+    React.useState<CostCurrencyMode>(activeDemoScenario ? "VND" : "CONTRACT");
+  const [insuranceCost, setInsuranceCost] = React.useState<string>(
+    activeDemoScenario ? String(activeDemoScenario.insuranceCostVnd) : "250"
   );
   const [insuranceCurrency, setInsuranceCurrency] =
-    React.useState<CostCurrencyMode>("VND");
-  const [importTax, setImportTax] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.importTaxVnd) : "110000000"
+    React.useState<CostCurrencyMode>(activeDemoScenario ? "VND" : "CONTRACT");
+  const [localLogisticsVnd, setLocalLogisticsVnd] = React.useState<string>(
+    activeDemoScenario
+      ? String(Math.round(activeDemoScenario.otherCostsVnd * 0.6))
+      : "18500000"
   );
-  const [importTaxMode, setImportTaxMode] =
-    React.useState<ImportTaxInputMode>("VND");
-  const [otherCosts, setOtherCosts] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.otherCostsVnd) : "42000000"
+  const [customsFeeVnd, setCustomsFeeVnd] = React.useState<string>(
+    activeDemoScenario
+      ? String(Math.round(activeDemoScenario.otherCostsVnd * 0.4))
+      : "12000000"
   );
-  const [quantity, setQuantity] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.quantity) : "500"
-  );
-  const [budgetVnd, setBudgetVnd] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.budgetVnd) : "2500000000"
+  const [budgetVnd, setBudgetVnd] = React.useState<string>(
+    activeDemoScenario ? String(activeDemoScenario.budgetVnd) : "2700000000"
   );
 
   React.useEffect(() => {
     if (!activeDemoScenario) return;
+    setSelectedHsCode("custom");
     setProductName(activeDemoScenario.productName);
     setContractCurrency(activeDemoScenario.currency);
     setContractValue(String(activeDemoScenario.contractValue));
-    setExchangeRate(String(activeDemoScenario.referenceRateFallback));
+    setManualExchangeRate(String(activeDemoScenario.referenceRateFallback));
+    setUseLiveFx(false);
     setShippingCost(String(activeDemoScenario.shippingCostVnd));
     setShippingCurrency("VND");
     setInsuranceCost(String(activeDemoScenario.insuranceCostVnd));
     setInsuranceCurrency("VND");
     setImportTax(String(activeDemoScenario.importTaxVnd));
     setImportTaxMode("VND");
-    setOtherCosts(String(activeDemoScenario.otherCostsVnd));
+    const localPart = Math.round(activeDemoScenario.otherCostsVnd * 0.6);
+    setLocalLogisticsVnd(String(localPart));
+    setCustomsFeeVnd(String(activeDemoScenario.otherCostsVnd - localPart));
     setQuantity(String(activeDemoScenario.quantity));
     setBudgetVnd(String(activeDemoScenario.budgetVnd));
   }, [activeDemoScenario]);
@@ -127,60 +155,78 @@ function ImportCostContent() {
     );
   }, [liveRatesHook.data, contractCurrency]);
 
-  const [appliedHsNote, setAppliedHsNote] = React.useState<string | null>(null);
+  const effectiveExchangeRateStr =
+    useLiveFx && activeLiveQuote?.rate
+      ? String(activeLiveQuote.rate)
+      : manualExchangeRate;
 
-  const handleApplyHsTariff = (payload: {
-    hsCode: string;
-    productName: string;
-    tariffPercent: number;
-    regimeLabel: string;
-  }) => {
-    setProductName(payload.productName);
-    setImportTaxMode("PERCENT");
-    setImportTax(String(payload.tariffPercent));
-    setAppliedHsNote(
-      `Đã áp dụng HS ${payload.hsCode} (${payload.regimeLabel}: ${payload.tariffPercent}% thuế nhập khẩu)`
+  const activeHsPreset = React.useMemo(
+    () => HS_CODE_PRESETS.find((h) => h.code === selectedHsCode) ?? null,
+    [selectedHsCode]
+  );
+
+  const filteredHsPresets = React.useMemo(() => {
+    const q = hsSearch.trim().toLowerCase();
+    if (!q) return HS_CODE_PRESETS;
+    return HS_CODE_PRESETS.filter(
+      (h) =>
+        h.code.toLowerCase().includes(q) ||
+        h.label.toLowerCase().includes(q) ||
+        h.description.toLowerCase().includes(q)
     );
-  };
+  }, [hsSearch]);
 
-  const handleApplyLiveReferenceRate = () => {
-    if (activeLiveQuote && activeLiveQuote.rate !== null) {
-      setExchangeRate(String(activeLiveQuote.rate));
+  const handleSelectHsCode = (code: string) => {
+    setSelectedHsCode(code);
+    const preset = HS_CODE_PRESETS.find((h) => h.code === code);
+    if (preset) {
+      setProductName(preset.productName);
+      setImportTaxMode("PERCENT");
+      setImportTax(String(preset.mfnDutyPercent));
+      setUnitLabel(preset.defaultUnit);
     }
   };
 
-  const handleCurrencyChange = (nextCurrency: string) => {
-    setContractCurrency(nextCurrency);
-    const matched = liveRatesHook.data?.quotes.find(
-      (q) =>
-        q.pair === `${nextCurrency}/VND` &&
-        q.status === "available" &&
-        q.rate !== null
-    );
-    if (matched && matched.rate !== null) {
-      setExchangeRate(String(matched.rate));
-    }
+  const handleToggleLiveFx = () => {
+    setUseLiveFx((prev) => {
+      const next = !prev;
+      if (!next && activeLiveQuote?.rate) {
+        setManualExchangeRate(String(activeLiveQuote.rate));
+      }
+      return next;
+    });
   };
 
   const handleReset = () => {
-    setProductName("Linh kiện bảng mạch công nghiệp");
+    const first = HS_CODE_PRESETS[0];
+    setSelectedHsCode(first.code);
+    setHsSearch("");
+    setProductName(first.productName);
     setContractCurrency("USD");
-    setContractValue("85000");
-    setExchangeRate(
-      activeLiveQuote && activeLiveQuote.pair === "USD/VND" && activeLiveQuote.rate
-        ? String(activeLiveQuote.rate)
-        : "26016"
-    );
-    setShippingCost("95000000");
-    setShippingCurrency("VND");
-    setInsuranceCost("18000000");
-    setInsuranceCurrency("VND");
-    setImportTax("110000000");
-    setImportTaxMode("VND");
-    setOtherCosts("42000000");
+    setContractValue("95200");
     setQuantity("500");
-    setBudgetVnd("2500000000");
+    setUnitLabel(first.defaultUnit);
+    setUseLiveFx(true);
+    setManualExchangeRate(
+      activeLiveQuote?.rate ? String(activeLiveQuote.rate) : "26016"
+    );
+    setShippingCost("3800");
+    setShippingCurrency("CONTRACT");
+    setInsuranceCost("250");
+    setInsuranceCurrency("CONTRACT");
+    setImportTax(String(first.mfnDutyPercent));
+    setImportTaxMode("PERCENT");
+    setLocalLogisticsVnd("18500000");
+    setCustomsFeeVnd("12000000");
+    setBudgetVnd("2700000000");
   };
+
+  const parsedLocalFee = parseNumericField(localLogisticsVnd, true);
+  const parsedCustomsFee = parseNumericField(customsFeeVnd, true);
+  const combinedOtherCosts =
+    parsedLocalFee < 0 || parsedCustomsFee < 0
+      ? Math.min(parsedLocalFee, parsedCustomsFee)
+      : parsedLocalFee + parsedCustomsFee;
 
   const calcResult = React.useMemo(() => {
     const parsedBudget =
@@ -190,14 +236,14 @@ function ImportCostContent() {
       productName,
       contractCurrency,
       contractValue: parseNumericField(contractValue, false),
-      exchangeRate: parseNumericField(exchangeRate, false),
+      exchangeRate: parseNumericField(effectiveExchangeRateStr, false),
       shippingCost: parseNumericField(shippingCost, true),
       shippingCurrency,
       insuranceCost: parseNumericField(insuranceCost, true),
       insuranceCurrency,
       importTax: parseNumericField(importTax, true),
       importTaxMode,
-      otherCosts: parseNumericField(otherCosts, true),
+      otherCosts: combinedOtherCosts,
       quantity: parseNumericField(quantity, false),
       budgetVnd: parsedBudget,
     });
@@ -205,14 +251,14 @@ function ImportCostContent() {
     productName,
     contractCurrency,
     contractValue,
-    exchangeRate,
+    effectiveExchangeRateStr,
     shippingCost,
     shippingCurrency,
     insuranceCost,
     insuranceCurrency,
     importTax,
     importTaxMode,
-    otherCosts,
+    combinedOtherCosts,
     quantity,
     budgetVnd,
   ]);
@@ -222,16 +268,107 @@ function ImportCostContent() {
     return calcResult.errors.find((e) => e.field === field)?.message;
   };
 
+  // Quy đổi nhanh cước vận chuyển & bảo hiểm để hiển thị song song bên trong ô giống ảnh mockup
+  const numericRate = parseNumericField(effectiveExchangeRateStr, false);
+  const shippingPreviewVnd =
+    Number.isFinite(numericRate) &&
+    numericRate > 0 &&
+    Number.isFinite(parseNumericField(shippingCost, true)) &&
+    parseNumericField(shippingCost, true) >= 0
+      ? shippingCurrency === "CONTRACT"
+        ? roundVnd(parseNumericField(shippingCost, true) * numericRate)
+        : roundVnd(parseNumericField(shippingCost, true))
+      : null;
+
+  const insurancePreviewVnd =
+    Number.isFinite(numericRate) &&
+    numericRate > 0 &&
+    Number.isFinite(parseNumericField(insuranceCost, true)) &&
+    parseNumericField(insuranceCost, true) >= 0
+      ? insuranceCurrency === "CONTRACT"
+        ? roundVnd(parseNumericField(insuranceCost, true) * numericRate)
+        : roundVnd(parseNumericField(insuranceCost, true))
+      : null;
+
+  // Thanh tỷ trọng 4 màu giống ảnh 2: Giá hàng, Vận chuyển, Thuế NK, Bảo hiểm & Phí khác
+  const fourPartSummary = React.useMemo(() => {
+    if (!calcResult.ok || calcResult.totalLandedCostVnd <= 0) return null;
+    const total = calcResult.totalLandedCostVnd;
+    const insuranceAndOther =
+      calcResult.insuranceCostVnd + calcResult.otherCostsVnd;
+
+    const pct = (part: number) =>
+      Number(((part / total) * 100).toFixed(1));
+
+    return [
+      {
+        key: "product",
+        label: "Giá hàng (FOB)",
+        shortLabel: "Giá hàng",
+        amountVnd: calcResult.productValueVnd,
+        share: pct(calcResult.productValueVnd),
+        color: "#2563EB",
+        dotClass: "bg-[#2563EB]",
+      },
+      {
+        key: "shipping",
+        label: "Cước vận chuyển",
+        shortLabel: "Vận chuyển",
+        amountVnd: calcResult.shippingCostVnd,
+        share: pct(calcResult.shippingCostVnd),
+        color: "#0D9488",
+        dotClass: "bg-[#0D9488]",
+      },
+      {
+        key: "tax",
+        label:
+          importTaxMode === "PERCENT"
+            ? `Thuế nhập khẩu (${importTax}%)`
+            : "Thuế nhập khẩu",
+        shortLabel: "Thuế NK",
+        amountVnd: calcResult.importTaxVnd,
+        share: pct(calcResult.importTaxVnd),
+        color: "#4F46E5",
+        dotClass: "bg-indigo-600",
+      },
+      {
+        key: "other",
+        label: "Bảo hiểm & Phí khác",
+        shortLabel: "Khác",
+        amountVnd: insuranceAndOther,
+        share: pct(insuranceAndOther),
+        color: "#F59E0B",
+        dotClass: "bg-amber-500",
+      },
+    ];
+  }, [calcResult, importTax, importTaxMode]);
+
+  // Đường dẫn chuyển sang /risk-simulator mang theo đơn hàng vừa tính
+  const simulatorHandoffHref = React.useMemo(() => {
+    const params = new URLSearchParams({
+      currency: contractCurrency,
+      amount: contractValue.trim() || "0",
+      rate: effectiveExchangeRateStr.trim() || "0",
+      source: "import-cost",
+    });
+    if (productName.trim()) {
+      params.set("product", productName.trim());
+    }
+    return `/risk-simulator?${params.toString()}`;
+  }, [contractCurrency, contractValue, effectiveExchangeRateStr, productName]);
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tính chi phí nhập khẩu (Landed Cost)"
-        description="Ước tính tổng giá vốn lô hàng nhập khẩu bằng VND, đơn giá trên từng đơn vị sản phẩm, cơ cấu chi phí và so sánh với ngân sách dự kiến."
-        breadcrumbs={[{ label: "Chi phí nhập khẩu" }]}
+        title="Tính giá vốn hàng nhập khẩu"
+        description="Ước tính giá vốn về kho, thuế và logistics."
+        breadcrumbs={[
+          { label: "Tính giá vốn hàng nhập khẩu (Landed Cost)" },
+        ]}
         badge={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="teal" dot>
-              Bộ tính toán hoạt động
+              Công cụ tính trực tiếp
             </Badge>
             {activeDemoScenario && (
               <DemoBadge
@@ -240,199 +377,115 @@ function ImportCostContent() {
             )}
           </div>
         }
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            onClick={handleReset}
+          >
+            Đặt lại thông số mẫu
+          </Button>
+        }
       />
 
-      {/* Thông báo bắt buộc MVP: thuế & vận chuyển do người dùng nhập, không phải tính thuế hải quan chính thức */}
+      {/* Thông báo minh bạch phạm vi MVP */}
       <div
-        className="flex items-start gap-3 rounded-xl border border-amber-200/90 bg-amber-50/75 px-4 py-3 text-amber-950"
+        className="flex items-start gap-3 rounded-xl border border-amber-200/90 bg-amber-50/75 px-4 py-3 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
         role="note"
       >
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-        <div className="text-xs sm:text-sm leading-relaxed">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <p className="text-xs leading-relaxed">
           <strong className="font-semibold">Tuyên bố phạm vi MVP: </strong>
-          <span>{IMPORT_COST_MVP_DISCLAIMER}</span>
-        </div>
+          {IMPORT_COST_MVP_DISCLAIMER}
+        </p>
       </div>
 
-      {/* Tra cứu nhanh mã HS & Thuế suất nhập khẩu (tham khảo) */}
-      <HsCodeLookupPanel onApplyTariff={handleApplyHsTariff} />
-      {appliedHsNote && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50/80 px-4 py-2 text-xs font-medium text-teal-900">
-          {appliedHsNote}
-        </div>
-      )}
+      {/* BỐ CỤC 2 CỘT RÕ RÀNG: Trái 3 thẻ đánh số · Phải thẻ Tổng hợp Sticky */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+        {/* CỘT TRÁI: 3 Thẻ nhập liệu đánh số */}
+        <div className="xl:col-span-7 space-y-5">
+          {/* THẺ 1: Chọn mã HS & Thuế */}
+          <Card className="p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white">
+                  1
+                </span>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  1. Chọn mã HS &amp; Thuế
+                </h2>
+              </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Cột trái: Biểu mẫu thông số lô hàng */}
-        <Card className="xl:col-span-7">
-          <CardHeader>
-            <div>
-              <CardTitle>Thông số lô hàng nhập khẩu</CardTitle>
-              <CardDescription className="mt-1">
-                Kết quả bên phải tự động tính toán theo thời gian thực khi bạn thay đổi thông số.
-              </CardDescription>
+              {activeHsPreset && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="teal">
+                    Thuế NK tham khảo {activeHsPreset.mfnDutyPercent}%
+                  </Badge>
+                  <Badge variant="neutral">
+                    VAT {activeHsPreset.vatPercent}% (Tham khảo)
+                  </Badge>
+                </div>
+              )}
             </div>
-            <Badge variant="navy">Đầu vào kiểm chứng chặt</Badge>
-          </CardHeader>
 
-          <CardContent className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField
-                label="Tên sản phẩm / Lô hàng"
-                htmlFor="ic-product-name"
-                required
-                error={fieldError("productName")}
-                className="sm:col-span-2"
-              >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="relative sm:col-span-5">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={hsSearch}
+                  onChange={(e) => setHsSearch(e.target.value)}
+                  placeholder="Tra nhanh mã HS (VD: 3901, thép...)"
+                  className="pl-9"
+                  aria-label="Tra cứu mã HS"
+                />
+              </div>
+
+              <div className="sm:col-span-7">
+                <Select
+                  id="ic-hs-select"
+                  value={selectedHsCode}
+                  onChange={(e) => handleSelectHsCode(e.target.value)}
+                  aria-label="Chọn mã HS tham khảo"
+                >
+                  {filteredHsPresets.map((preset) => (
+                    <option key={preset.code} value={preset.code}>
+                      {preset.label}
+                    </option>
+                  ))}
+                  <option value="custom">Tự nhập tên sản phẩm &amp; thuế thủ công</option>
+                </Select>
+              </div>
+            </div>
+
+            {activeHsPreset && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Mô tả tham khảo: {activeHsPreset.description}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 sm:grid-cols-12">
+              <div className="sm:col-span-7">
+                <Label htmlFor="ic-product-name" required>
+                  Tên sản phẩm / Lô hàng
+                </Label>
                 <Input
                   id="ic-product-name"
                   value={productName}
                   onChange={(e) => setProductName(e.target.value)}
-                  placeholder="VD: Linh kiện bảng mạch công nghiệp"
+                  placeholder="VD: Hạt nhựa nguyên sinh HDPE"
                 />
-              </FormField>
+                {fieldError("productName") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("productName")}
+                  </p>
+                )}
+              </div>
 
-              <FormField
-                label="Đồng tiền hợp đồng"
-                htmlFor="ic-currency"
-                required
-              >
-                <Select
-                  id="ic-currency"
-                  value={contractCurrency}
-                  onChange={(e) => handleCurrencyChange(e.target.value)}
-                >
-                  <option value="USD">USD — Đô la Mỹ</option>
-                  <option value="EUR">EUR — Đồng Euro</option>
-                  <option value="CNY">CNY — Nhân dân tệ</option>
-                  <option value="JPY">JPY — Yên Nhật</option>
-                  <option value="KRW">KRW — Won Hàn Quốc</option>
-                </Select>
-              </FormField>
-
-              <FormField
-                label={`Giá trị hợp đồng (${contractCurrency})`}
-                htmlFor="ic-contract-value"
-                required
-                error={fieldError("contractValue")}
-              >
-                <Input
-                  id="ic-contract-value"
-                  type="text"
-                  inputMode="decimal"
-                  className="font-mono tabular-nums"
-                  value={contractValue}
-                  onChange={(e) => setContractValue(e.target.value)}
-                />
-              </FormField>
-
-              <FormField
-                label={`Tỷ giá quy đổi (VND / 1 ${contractCurrency})`}
-                htmlFor="ic-fx-rate"
-                required
-                error={fieldError("exchangeRate")}
-                helperText={
-                  activeLiveQuote
-                    ? `Tham chiếu Frankfurter v2 (${formatObservationDateVi(activeLiveQuote.observationDate)}): ${formatExchangeRate(activeLiveQuote.rate ?? 0, "VND")} ₫`
-                    : "Nhập tỷ giá hợp đồng hoặc tỷ giá tham chiếu bạn muốn dùng."
-                }
-                className="sm:col-span-2"
-              >
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input
-                    id="ic-fx-rate"
-                    type="text"
-                    inputMode="decimal"
-                    className="font-mono tabular-nums flex-1"
-                    value={exchangeRate}
-                    onChange={(e) => setExchangeRate(e.target.value)}
-                  />
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="h-10 shrink-0 whitespace-nowrap"
-                    disabled={!activeLiveQuote}
-                    onClick={handleApplyLiveReferenceRate}
-                    leftIcon={
-                      liveRatesHook.loading ? (
-                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Download className="h-3.5 w-3.5" />
-                      )
-                    }
-                  >
-                    Dùng tỷ giá tham chiếu API v2
-                  </Button>
-                </div>
-              </FormField>
-
-              {/* Cước vận chuyển */}
-              <FormField
-                label={`Chi phí vận chuyển (${shippingCurrency === "VND" ? "VND" : contractCurrency})`}
-                htmlFor="ic-shipping"
-                error={fieldError("shippingCost")}
-                helperText="Giá trị do người dùng tự nhập."
-              >
-                <div className="flex gap-2">
-                  <Input
-                    id="ic-shipping"
-                    type="text"
-                    inputMode="decimal"
-                    className="font-mono tabular-nums flex-1"
-                    value={shippingCost}
-                    onChange={(e) => setShippingCost(e.target.value)}
-                  />
-                  <Select
-                    value={shippingCurrency}
-                    onChange={(e) =>
-                      setShippingCurrency(e.target.value as CostCurrencyMode)
-                    }
-                    className="w-24 shrink-0"
-                    aria-label="Đơn vị chi phí vận chuyển"
-                  >
-                    <option value="VND">VND</option>
-                    <option value="CONTRACT">{contractCurrency}</option>
-                  </Select>
-                </div>
-              </FormField>
-
-              {/* Bảo hiểm */}
-              <FormField
-                label={`Chi phí bảo hiểm (${insuranceCurrency === "VND" ? "VND" : contractCurrency})`}
-                htmlFor="ic-insurance"
-                error={fieldError("insuranceCost")}
-                helperText="Giá trị do người dùng tự nhập."
-              >
-                <div className="flex gap-2">
-                  <Input
-                    id="ic-insurance"
-                    type="text"
-                    inputMode="decimal"
-                    className="font-mono tabular-nums flex-1"
-                    value={insuranceCost}
-                    onChange={(e) => setInsuranceCost(e.target.value)}
-                  />
-                  <Select
-                    value={insuranceCurrency}
-                    onChange={(e) =>
-                      setInsuranceCurrency(e.target.value as CostCurrencyMode)
-                    }
-                    className="w-24 shrink-0"
-                    aria-label="Đơn vị bảo hiểm"
-                  >
-                    <option value="VND">VND</option>
-                    <option value="CONTRACT">{contractCurrency}</option>
-                  </Select>
-                </div>
-              </FormField>
-
-              {/* Thuế nhập khẩu (người dùng nhập) */}
-              <FormField
-                label={`Thuế nhập khẩu ước tính (${importTaxMode === "VND" ? "VND" : "% tiền hàng"})`}
-                htmlFor="ic-tax"
-                error={fieldError("importTax")}
-                helperText="Ước tính nội bộ do người dùng nhập — không phải tờ khai hải quan."
-              >
+              <div className="sm:col-span-5">
+                <Label htmlFor="ic-tax">
+                  Thuế nhập khẩu ước tính ({importTaxMode === "PERCENT" ? "%" : "VND"})
+                </Label>
                 <div className="flex gap-2">
                   <Input
                     id="ic-tax"
@@ -448,55 +501,297 @@ function ImportCostContent() {
                       setImportTaxMode(e.target.value as ImportTaxInputMode)
                     }
                     className="w-24 shrink-0"
-                    aria-label="Cách nhập thuế nhập khẩu"
+                    aria-label="Đơn vị thuế nhập khẩu"
                   >
-                    <option value="VND">VND</option>
                     <option value="PERCENT">%</option>
+                    <option value="VND">VND</option>
                   </Select>
                 </div>
-              </FormField>
+                {fieldError("importTax") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("importTax")}
+                  </p>
+                )}
+              </div>
+            </div>
+          </Card>
 
-              {/* Chi phí khác */}
-              <FormField
-                label="Chi phí khác (VND)"
-                htmlFor="ic-other"
-                error={fieldError("otherCosts")}
-                helperText="Phí cảng, nâng hạ, hải quan, vận chuyển nội địa."
-              >
+          {/* THẺ 2: Giá trị đơn hàng + công tắc Live FX */}
+          <Card className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white">
+                2
+              </span>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                2. Giá trị đơn hàng
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="ic-contract-value" required>
+                  Trị giá hóa đơn (FOB)
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="ic-contract-value"
+                    type="text"
+                    inputMode="decimal"
+                    className="font-mono tabular-nums flex-1 min-w-0"
+                    value={contractValue}
+                    onChange={(e) => setContractValue(e.target.value)}
+                  />
+                  <Select
+                    id="ic-currency"
+                    value={contractCurrency}
+                    onChange={(e) => setContractCurrency(e.target.value)}
+                    className="w-24 shrink-0"
+                    aria-label="Đồng tiền hợp đồng"
+                  >
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="CNY">CNY</option>
+                    <option value="JPY">JPY</option>
+                    <option value="KRW">KRW</option>
+                  </Select>
+                </div>
+                {fieldError("contractValue") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("contractValue")}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="ic-quantity" required>
+                  Số lượng &amp; Đơn vị
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="ic-quantity"
+                    type="text"
+                    inputMode="decimal"
+                    className="font-mono tabular-nums w-28 shrink-0"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                  />
+                  <Select
+                    value={unitLabel}
+                    onChange={(e) => setUnitLabel(e.target.value)}
+                    className="flex-1 min-w-0 whitespace-nowrap"
+                    aria-label="Đơn vị tính"
+                  >
+                    {UNIT_OPTIONS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                {fieldError("quantity") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("quantity")}
+                  </p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <Label htmlFor="ic-fx-rate" required>
+                  Tỷ giá quy đổi ({contractCurrency} → VND)
+                </Label>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <Input
+                    id="ic-fx-rate"
+                    type="text"
+                    inputMode="decimal"
+                    className="font-mono tabular-nums sm:max-w-[220px]"
+                    value={effectiveExchangeRateStr}
+                    disabled={useLiveFx && Boolean(activeLiveQuote?.rate)}
+                    onChange={(e) => {
+                      setUseLiveFx(false);
+                      setManualExchangeRate(e.target.value);
+                    }}
+                  />
+
+                  {/* Công tắc bật/tắt lấy tỷ giá Live Frankfurter API v2 */}
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={useLiveFx}
+                      onClick={handleToggleLiveFx}
+                      className={cn(
+                        "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors",
+                        useLiveFx
+                          ? "bg-[#2563EB]"
+                          : "bg-slate-300 dark:bg-slate-700"
+                      )}
+                      aria-label="Bật hoặc tắt tỷ giá tham chiếu trực tiếp"
+                    >
+                      <span
+                        className={cn(
+                          "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-2xs transition-transform",
+                          useLiveFx ? "translate-x-4.5" : "translate-x-1"
+                        )}
+                      />
+                    </button>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      {useLiveFx
+                        ? activeLiveQuote
+                          ? `Live FX · Frankfurter v2 (${formatObservationDateVi(activeLiveQuote.observationDate)})`
+                          : liveRatesHook.loading
+                            ? "Đang tải tỷ giá Live..."
+                            : "Live FX (dùng tỷ giá tay)"
+                        : "Tỷ giá tự nhập thủ công"}
+                    </span>
+                  </div>
+                </div>
+                {fieldError("exchangeRate") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("exchangeRate")}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {calcResult.ok && (
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] bg-slate-50/90 px-3.5 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                <span>Thành tiền FOB quy đổi:</span>
+                <strong className="font-mono text-slate-900 dark:text-white tabular-nums">
+                  {formatVnd(calcResult.productValueVnd)}
+                </strong>
+              </div>
+            )}
+          </Card>
+
+          {/* THẺ 3: Vận chuyển & Bảo hiểm */}
+          <Card className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white">
+                3
+              </span>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                3. Vận chuyển &amp; Bảo hiểm
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="ic-shipping">
+                  Cước vận chuyển quốc tế (Ocean Freight)
+                </Label>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1">
+                    <Ship className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      id="ic-shipping"
+                      type="text"
+                      inputMode="decimal"
+                      className="pl-9 font-mono tabular-nums"
+                      value={shippingCost}
+                      onChange={(e) => setShippingCost(e.target.value)}
+                    />
+                  </div>
+                  <Select
+                    value={shippingCurrency}
+                    onChange={(e) =>
+                      setShippingCurrency(e.target.value as CostCurrencyMode)
+                    }
+                    className="w-20 shrink-0 px-2 text-xs"
+                    aria-label="Đơn vị cước vận chuyển"
+                  >
+                    <option value="CONTRACT">{contractCurrency}</option>
+                    <option value="VND">VND</option>
+                  </Select>
+                </div>
+                {shippingPreviewVnd !== null && shippingCurrency === "CONTRACT" && (
+                  <p className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    Quy đổi tự động: {formatVnd(shippingPreviewVnd)}
+                  </p>
+                )}
+                {fieldError("shippingCost") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("shippingCost")}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="ic-insurance">Bảo hiểm hàng hải</Label>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1">
+                    <Shield className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      id="ic-insurance"
+                      type="text"
+                      inputMode="decimal"
+                      className="pl-9 font-mono tabular-nums"
+                      value={insuranceCost}
+                      onChange={(e) => setInsuranceCost(e.target.value)}
+                    />
+                  </div>
+                  <Select
+                    value={insuranceCurrency}
+                    onChange={(e) =>
+                      setInsuranceCurrency(e.target.value as CostCurrencyMode)
+                    }
+                    className="w-20 shrink-0 px-2 text-xs"
+                    aria-label="Đơn vị bảo hiểm"
+                  >
+                    <option value="CONTRACT">{contractCurrency}</option>
+                    <option value="VND">VND</option>
+                  </Select>
+                </div>
+                {insurancePreviewVnd !== null &&
+                  insuranceCurrency === "CONTRACT" && (
+                    <p className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      Quy đổi tự động: {formatVnd(insurancePreviewVnd)}
+                    </p>
+                  )}
+                {fieldError("insuranceCost") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("insuranceCost")}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="ic-local-charges">
+                  Phí logistics &amp; Phí nội địa (VND)
+                </Label>
                 <Input
-                  id="ic-other"
+                  id="ic-local-charges"
                   type="text"
                   inputMode="decimal"
                   className="font-mono tabular-nums"
-                  value={otherCosts}
-                  onChange={(e) => setOtherCosts(e.target.value)}
+                  value={localLogisticsVnd}
+                  onChange={(e) => setLocalLogisticsVnd(e.target.value)}
                 />
-              </FormField>
+              </div>
 
-              {/* Số lượng */}
-              <FormField
-                label="Số lượng sản phẩm (đơn vị)"
-                htmlFor="ic-quantity"
-                required
-                error={fieldError("quantity")}
-              >
+              <div>
+                <Label htmlFor="ic-customs-fee">
+                  Phí thủ tục hải quan &amp; Phí khác (VND)
+                </Label>
                 <Input
-                  id="ic-quantity"
+                  id="ic-customs-fee"
                   type="text"
                   inputMode="decimal"
                   className="font-mono tabular-nums"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
+                  value={customsFeeVnd}
+                  onChange={(e) => setCustomsFeeVnd(e.target.value)}
                 />
-              </FormField>
+                {fieldError("otherCosts") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("otherCosts")}
+                  </p>
+                )}
+              </div>
 
-              {/* Ngân sách dự kiến */}
-              <FormField
-                label="Ngân sách dự kiến (VND — tùy chọn)"
-                htmlFor="ic-budget"
-                error={fieldError("budgetVnd")}
-                helperText="Để trống nếu không cần so sánh ngân sách."
-              >
+              <div className="sm:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <Label htmlFor="ic-budget">
+                  Ngân sách dự kiến cho lô hàng (VND — tùy chọn để so sánh)
+                </Label>
                 <Input
                   id="ic-budget"
                   type="text"
@@ -504,50 +799,48 @@ function ImportCostContent() {
                   className="font-mono tabular-nums"
                   value={budgetVnd}
                   onChange={(e) => setBudgetVnd(e.target.value)}
-                  placeholder="VD: 2500000000"
+                  placeholder="Để trống nếu không cần so sánh ngân sách"
                 />
-              </FormField>
-            </div>
-          </CardContent>
-
-          <CardFooter className="flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<RotateCcw className="h-4 w-4" />}
-              onClick={handleReset}
-            >
-              Khôi phục thông số mẫu
-            </Button>
-            <span className="text-xs text-slate-500">
-              {calcResult.ok
-                ? "Tất cả thông số hợp lệ — đã cập nhật bảng phân rã."
-                : "Vui lòng kiểm tra các ô nhập báo lỗi màu đỏ."}
-            </span>
-          </CardFooter>
-        </Card>
-
-        {/* Cột phải: Kết quả tính toán, phân rã chi phí và so sánh ngân sách */}
-        <Card className="xl:col-span-5">
-          <CardHeader>
-            <div>
-              <div className="flex items-center gap-2">
-                <CardTitle>Kết quả ước tính giá vốn</CardTitle>
-                <Badge variant="teal">Tính toán trực tiếp</Badge>
+                {fieldError("budgetVnd") && (
+                  <p className="mt-1 text-xs text-[#EF4444]">
+                    {fieldError("budgetVnd")}
+                  </p>
+                )}
               </div>
-              <CardDescription className="mt-1">
-                Hiển thị đầy đủ tổng chi phí, giá vốn đơn vị, so sánh ngân sách và công thức từng khoản mục.
-              </CardDescription>
             </div>
-          </CardHeader>
 
-          <CardContent className="space-y-4">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Các chi phí bằng ngoại tệ được quy đổi tự động theo tỷ giá{" "}
+              <strong className="font-mono text-slate-700 dark:text-slate-200">
+                {Number.isFinite(numericRate)
+                  ? `${formatExchangeRate(numericRate, "VND")} ₫`
+                  : "—"}
+              </strong>
+              .
+            </p>
+          </Card>
+        </div>
+
+        {/* CỘT PHẢI: Thẻ Tổng hợp chi phí về kho STICKY khi cuộn */}
+        <div className="xl:col-span-5 xl:sticky xl:top-24">
+          <Card className="overflow-hidden border-t-[3px] border-t-[#2563EB] p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                TỔNG HỢP CHI PHÍ VỀ KHO (LANDED COST)
+              </span>
+              {calcResult.ok ? (
+                <Badge variant="neutral">Tính toán hoàn tất</Badge>
+              ) : (
+                <Badge variant="danger">Cần kiểm tra đầu vào</Badge>
+              )}
+            </div>
+
             {!calcResult.ok ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
-                <div className="space-y-1 text-xs text-rose-900">
+              <div className="rounded-xl border border-red-200 bg-[#FEF2F2] p-4 flex items-start gap-3 dark:border-red-900/70 dark:bg-red-950/35">
+                <AlertCircle className="h-5 w-5 shrink-0 text-[#EF4444] mt-0.5" />
+                <div className="space-y-1 text-xs text-red-900 dark:text-red-200">
                   <div className="font-semibold">
-                    Chưa thể tính chi phí nhập khẩu
+                    Chưa thể tổng hợp giá vốn về kho
                   </div>
                   <ul className="list-disc pl-4 space-y-1">
                     {calcResult.errors.map((err, idx) => (
@@ -558,145 +851,115 @@ function ImportCostContent() {
               </div>
             ) : (
               <>
-                {/* Thẻ tổng chi phí nhập khẩu & đơn giá */}
-                <div className="rounded-2xl bg-navy-900 p-5 text-white space-y-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-300">
-                        Tổng chi phí nhập khẩu ước tính
-                      </span>
-                      <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-teal-300 border border-teal-400/30">
-                        {calcResult.contractCurrency} → VND
-                      </span>
-                    </div>
-                    <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-bold tracking-tight tabular-nums">
-                      {formatVnd(calcResult.totalLandedCostVnd)}
-                    </div>
-                    <div className="mt-1 text-xs text-slate-400 truncate">
-                      Lô hàng: {calcResult.productName}
-                    </div>
+                {/* Tổng giá vốn về kho nổi bật */}
+                <div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Tổng giá vốn về kho
                   </div>
-
-                  <div className="grid grid-cols-2 gap-3 border-t border-white/15 pt-3.5">
-                    <div>
-                      <div className="text-[11px] text-slate-400">
-                        Giá trị hàng (VND)
-                      </div>
-                      <div className="mt-0.5 font-mono text-sm font-semibold text-white tabular-nums">
-                        {formatVnd(calcResult.productValueVnd)}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[11px] text-slate-400">
-                        Chi phí / 1 đơn vị ({calcResult.quantity.toLocaleString("vi-VN")} ĐV)
-                      </div>
-                      <div className="mt-0.5 font-mono text-sm font-bold text-teal-300 tabular-nums">
-                        {formatVnd(calcResult.costPerUnitVnd, {
-                          decimals: calcResult.costPerUnitVnd % 1 === 0 ? 0 : 2,
-                        })}
-                      </div>
-                    </div>
+                  <div className="mt-1 font-mono text-3xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                    {formatVnd(calcResult.totalLandedCostVnd)}
                   </div>
+                  <div className="mt-1.5 font-mono text-sm font-semibold text-[#0D9488] dark:text-teal-400 tabular-nums">
+                    {formatVnd(calcResult.costPerUnitVnd, {
+                      decimals: calcResult.costPerUnitVnd % 1 === 0 ? 0 : 2,
+                    })}{" "}
+                    / đơn vị
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Dựa trên lô hàng{" "}
+                    {calcResult.quantity.toLocaleString("vi-VN")}{" "}
+                    {unitLabel.toLowerCase()} · {calcResult.productName}
+                  </p>
                 </div>
 
-                {/* Thanh phân bổ cơ cấu giá vốn trực quan */}
-                {calcResult.totalLandedCostVnd > 0 && (() => {
-                  const total = calcResult.totalLandedCostVnd;
-                  const segments = [
-                    {
-                      label: "Giá trị hàng",
-                      value: calcResult.productValueVnd,
-                      pct: (calcResult.productValueVnd / total) * 100,
-                      color: "bg-navy-900",
-                      dot: "bg-navy-900",
-                    },
-                    {
-                      label: "Vận chuyển & BH",
-                      value: calcResult.shippingCostVnd + calcResult.insuranceCostVnd,
-                      pct: ((calcResult.shippingCostVnd + calcResult.insuranceCostVnd) / total) * 100,
-                      color: "bg-teal-600",
-                      dot: "bg-teal-600",
-                    },
-                    {
-                      label: "Thuế NK",
-                      value: calcResult.importTaxVnd,
-                      pct: (calcResult.importTaxVnd / total) * 100,
-                      color: "bg-amber-500",
-                      dot: "bg-amber-500",
-                    },
-                    {
-                      label: "Chi phí khác",
-                      value: calcResult.otherCostsVnd,
-                      pct: (calcResult.otherCostsVnd / total) * 100,
-                      color: "bg-slate-400",
-                      dot: "bg-slate-400",
-                    },
-                  ];
-                  return (
-                    <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-navy-900">
-                          Cơ cấu tỷ trọng giá vốn
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          100% Landed Cost
-                        </span>
-                      </div>
-                      <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200">
-                        {segments.map((seg) => (
-                          <div
-                            key={seg.label}
-                            className={cn(seg.color, "h-full transition-all duration-300")}
-                            style={{ width: `${Math.max(seg.pct, 0)}%` }}
-                            title={`${seg.label}: ${seg.pct.toFixed(1)}%`}
-                          />
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-0.5">
-                        {segments.map((seg) => (
-                          <div key={seg.label} className="flex items-center justify-between text-[11px]">
-                            <span className="inline-flex items-center gap-1.5 text-slate-600">
-                              <span className={cn("h-2 w-2 rounded-full shrink-0", seg.dot)} />
-                              {seg.label}
-                            </span>
-                            <span className="font-mono font-semibold text-navy-900 tabular-nums">
-                              {seg.pct.toFixed(1)}%
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                {/* Thanh tỷ trọng 100% 4 màu */}
+                {fourPartSummary && (
+                  <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-4">
+                    <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 gap-0.5">
+                      {fourPartSummary.map((part) => (
+                        <div
+                          key={part.key}
+                          style={{
+                            width: `${Math.max(part.share, part.amountVnd > 0 ? 1.5 : 0)}%`,
+                            backgroundColor: part.color,
+                          }}
+                          title={`${part.label}: ${part.share}%`}
+                          className="h-full first:rounded-l-full last:rounded-r-full transition-all duration-200"
+                        />
+                      ))}
                     </div>
-                  );
-                })()}
 
-                {/* Khối so sánh ngân sách */}
+                    <div className="grid grid-cols-4 gap-2 text-[11px]">
+                      {fourPartSummary.map((part) => (
+                        <div key={part.key} className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                            <span
+                              className={cn(
+                                "h-2 w-2 shrink-0 rounded-full",
+                                part.dotClass
+                              )}
+                            />
+                            <span className="truncate">{part.shortLabel}</span>
+                          </div>
+                          <div className="mt-0.5 font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                            {part.share.toLocaleString("vi-VN")}%
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Bảng kê từng khoản mục chi tiết */}
+                    <div className="space-y-2.5 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs">
+                      {fourPartSummary.map((part) => (
+                        <div
+                          key={part.key}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                            <span
+                              className={cn(
+                                "h-2 w-2 rounded-full shrink-0",
+                                part.dotClass
+                              )}
+                            />
+                            <span>{part.label}:</span>
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                            {formatVnd(part.amountVnd)}{" "}
+                            <span className="font-normal text-slate-400">
+                              ({part.share.toLocaleString("vi-VN")}%)
+                            </span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* So sánh ngân sách dự kiến */}
                 {calcResult.budgetComparison && (
                   <div
                     className={cn(
-                      "rounded-xl border p-4 space-y-2",
+                      "rounded-xl border px-3.5 py-3 text-xs space-y-1",
                       calcResult.budgetComparison.status === "over"
-                        ? "border-rose-200 bg-rose-50/70 text-rose-950"
-                        : calcResult.budgetComparison.status === "under"
-                          ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-                          : "border-teal-200 bg-teal-50/70 text-teal-950"
+                        ? "border-red-200 bg-[#FEF2F2] text-red-900 dark:border-red-900/70 dark:bg-red-950/35 dark:text-red-200"
+                        : "border-[#CCFBF1] bg-[#F0FDFA] text-[#134E4A] dark:border-teal-900/70 dark:bg-teal-950/35 dark:text-teal-200"
                     )}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                    <div className="flex items-center justify-between gap-2 font-semibold">
+                      <span className="inline-flex items-center gap-1.5">
                         {calcResult.budgetComparison.status === "over" ? (
-                          <AlertCircle className="h-4 w-4 text-rose-600" />
+                          <AlertCircle className="h-3.5 w-3.5 text-[#EF4444]" />
                         ) : (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#0D9488]" />
                         )}
-                        So sánh ngân sách dự kiến
+                        So sánh ngân sách
                       </span>
                       <Badge
                         variant={
                           calcResult.budgetComparison.status === "over"
                             ? "danger"
-                            : calcResult.budgetComparison.status === "under"
-                              ? "success"
-                              : "teal"
+                            : "teal"
                         }
                       >
                         {calcResult.budgetComparison.status === "over"
@@ -706,80 +969,30 @@ function ImportCostContent() {
                             : "Khớp ngân sách"}
                       </Badge>
                     </div>
-                    <div className="text-xs leading-relaxed">
+                    <p className="leading-relaxed">
                       Ngân sách:{" "}
                       <strong className="font-mono tabular-nums">
                         {formatVnd(calcResult.budgetComparison.budgetVnd)}
                       </strong>{" "}
                       · {calcResult.budgetComparison.summary}
-                    </div>
+                    </p>
                   </div>
                 )}
 
-                {/* Phân rã chi phí chi tiết + công thức */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-navy-900">
-                    <span>Bảng phân rã chi phí & Công thức</span>
-                    <span className="text-slate-400 font-normal">
-                      Tổng = 100%
-                    </span>
-                  </div>
-
-                  {calcResult.breakdown.map((item) => (
-                    <div
-                      key={item.key}
-                      className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-3 space-y-1.5"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-800">
-                            {item.label}
-                          </div>
-                          <div className="mt-0.5 font-mono text-[11px] text-slate-500 break-words">
-                            {item.formula}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="font-mono text-sm font-semibold text-navy-900 tabular-nums">
-                            {formatVnd(item.amountVnd)}
-                          </div>
-                          <div className="font-mono text-[11px] text-teal-700 tabular-nums">
-                            {item.sharePercent.toLocaleString("vi-VN")}%
-                          </div>
-                        </div>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-teal-600 transition-all duration-200"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, item.sharePercent))}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Công thức đơn giá */}
-                <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[11px] text-slate-600">
-                  <strong className="text-navy-900">Công thức đơn giá: </strong>
-                  <span className="font-mono">
-                    {formatVnd(calcResult.totalLandedCostVnd)} ÷{" "}
-                    {calcResult.quantity.toLocaleString("vi-VN")} ={" "}
-                    {formatVnd(calcResult.costPerUnitVnd, {
-                      decimals: calcResult.costPerUnitVnd % 1 === 0 ? 0 : 2,
-                    })}
-                    /đơn vị
-                  </span>
-                </div>
-
-                <p className="text-[11px] leading-relaxed text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5">
-                  {calcResult.disclaimer}
-                </p>
+                {/* Nút xanh Cobalt lớn dẫn sang Mô phỏng rủi ro tỷ giá */}
+                <LinkButton
+                  href={simulatorHandoffHref}
+                  variant="primary"
+                  size="lg"
+                  rightIcon={<ArrowRight className="h-4 w-4" />}
+                  className="w-full font-semibold"
+                >
+                  Tiếp theo: Mô phỏng rủi ro tỷ giá
+                </LinkButton>
               </>
             )}
-          </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
     </div>
   );

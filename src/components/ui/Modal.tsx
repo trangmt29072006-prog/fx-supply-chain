@@ -57,48 +57,48 @@ export function Modal({
       aria-modal="true"
       aria-labelledby="modal-title"
     >
-      {/* Lớp phủ mờ nền */}
       <div
-        className="fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] transition-opacity"
+        className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Hộp thoại nội dung */}
       <div
         className={cn(
-          "relative z-10 w-full rounded-2xl border border-slate-200 bg-white shadow-xl flex flex-col max-h-[90vh]",
+          "relative z-10 w-full rounded-2xl border border-[#E2E8F0] bg-white shadow-xl flex flex-col max-h-[90vh] dark:border-slate-800 dark:bg-slate-900",
           sizeClasses[size]
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 px-6 py-4">
           <div>
             <h2
               id="modal-title"
-              className="text-base font-semibold text-navy-900"
+              className="text-base font-semibold text-slate-900 dark:text-white"
             >
               {title}
             </h2>
             {description && (
-              <p className="mt-1 text-sm text-slate-500">{description}</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                {description}
+              </p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
+            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
             aria-label="Đóng hộp thoại"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-6 py-5 text-sm text-slate-700">
+        <div className="overflow-y-auto px-6 py-5 text-sm text-slate-700 dark:text-slate-200">
           {children}
         </div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5 rounded-b-2xl">
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5 rounded-b-2xl dark:border-slate-800 dark:bg-slate-950/60">
             {footer}
           </div>
         )}

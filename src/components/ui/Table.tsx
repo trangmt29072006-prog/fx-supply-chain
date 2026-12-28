@@ -22,7 +22,10 @@ export function TableHeader({
 }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <thead
-      className={cn("border-b border-slate-200 bg-slate-50/80", className)}
+      className={cn(
+        "border-b border-[#E2E8F0] bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/50",
+        className
+      )}
       {...props}
     />
   );
@@ -34,7 +37,10 @@ export function TableBody({
 }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <tbody
-      className={cn("divide-y divide-slate-100 bg-white", className)}
+      className={cn(
+        "divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900",
+        className
+      )}
       {...props}
     />
   );
@@ -46,7 +52,10 @@ export function TableRow({
 }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={cn("transition-colors hover:bg-slate-50/80", className)}
+      className={cn(
+        "transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/50",
+        className
+      )}
       {...props}
     />
   );
@@ -59,7 +68,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap",
+        "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap",
         className
       )}
       {...props}
@@ -73,7 +82,10 @@ export function TableCell({
 }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={cn("px-4 py-3.5 text-sm text-slate-700 align-middle", className)}
+      className={cn(
+        "px-4 py-3.5 text-sm text-slate-700 dark:text-slate-200 align-middle",
+        className
+      )}
       {...props}
     />
   );

@@ -1,177 +1,216 @@
-import { fxServerCache } from "./cache";
-
 /**
- * Dịch vụ máy chủ (server-only) lấy tỷ giá mua/bán thực tế từ nguồn XML công khai của Vietcombank.
- * - Không sử dụng dữ liệu giả khi gặp sự cố mạng; trả về lỗi rõ ràng để UI xử lý minh bạch.
- * - Bộ nhớ đệm TTL 15 phút để tối ưu tốc độ và tránh gọi quá nhiều lần.
+ * Dịch vụ lấy tỷ giá ngoại tệ trực tiếp từ nguồn XML công khai của Vietcombank.
+ * Tuân thủ khuyến nghị của Vietcombank bằng bộ nhớ đệm TTL 5 phút (300 giây).
  */
 
-const VCB_XML_URL =
-  "https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx";
-const REQUEST_TIMEOUT_MS = 10_000;
-const VCB_CACHE_TTL_SECONDS = 60 * 15; // 15 phút
+export type VcbSupportedCode = "USD" | "EUR" | "CNY" | "JPY" | "KRW";
 
-const CORE_XNK_ORDER = ["USD", "EUR", "CNY", "JPY", "KRW"] as const;
-
-export interface VcbExrateRow {
-  currencyCode: string;
-  currencyName: string;
+export interface VcbRateItem {
+  code: VcbSupportedCode;
+  nameVi: string;
   buyCash: number | null;
   buyTransfer: number | null;
   sell: number | null;
   spreadVnd: number | null;
   spreadPercent: number | null;
-  isCoreXnk: boolean;
+  spreadLevel: "low" | "medium" | "high" | "unknown";
 }
 
 export interface VcbRatesResponse {
   source: string;
   sourceUrl: string;
-  updatedAtText: string | null;
-  retrievedAt: string;
+  isLive: boolean;
   cached: boolean;
-  cacheTtlSeconds: number;
-  rates: VcbExrateRow[];
+  updatedAtVcb: string;
+  updatedAtDisplayVi: string;
+  retrievedAt: string;
+  rates: VcbRateItem[];
 }
+
+const VCB_XML_URL =
+  "https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx?b=10";
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 phút theo hướng dẫn trong XML của Vietcombank
+
+const CORE_CURRENCIES: ReadonlyArray<{
+  code: VcbSupportedCode;
+  nameVi: string;
+}> = [
+  { code: "USD", nameVi: "Đô la Mỹ" },
+  { code: "EUR", nameVi: "Đồng Euro" },
+  { code: "CNY", nameVi: "Nhân dân tệ" },
+  { code: "JPY", nameVi: "Yên Nhật" },
+  { code: "KRW", nameVi: "Won Hàn Quốc" },
+];
+
+interface CachedVcbEntry {
+  expiresAt: number;
+  payload: VcbRatesResponse;
+}
+
+let cachedEntry: CachedVcbEntry | null = null;
 
 function parseVcbNumber(raw: string | undefined): number | null {
   if (!raw) return null;
   const cleaned = raw.trim().replace(/,/g, "");
-  if (!cleaned || cleaned === "-") return null;
-  const parsed = Number(cleaned);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  if (!cleaned || cleaned === "-" || cleaned === "0") return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-function extractXmlAttribute(tag: string, attr: string): string {
-  const regex = new RegExp(`${attr}="([^"]*)"`, "i");
-  const match = tag.match(regex);
-  return match ? match[1].trim() : "";
+function classifySpreadLevel(
+  spreadPercent: number | null
+): VcbRateItem["spreadLevel"] {
+  if (spreadPercent === null) return "unknown";
+  if (spreadPercent <= 2.0) return "low";
+  if (spreadPercent <= 5.0) return "medium";
+  return "high";
+}
+
+function formatVcbDateTimeVi(rawDateTime: string): string {
+  const trimmed = rawDateTime.trim();
+  if (!trimmed) return "Chưa rõ thời điểm";
+
+  // Định dạng phổ biến từ VCB XML: "12/28/2026 9:46:02 PM"
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    const day = String(parsed.getDate()).padStart(2, "0");
+    const month = String(parsed.getMonth() + 1).padStart(2, "0");
+    const year = parsed.getFullYear();
+    const hours = String(parsed.getHours()).padStart(2, "0");
+    const minutes = String(parsed.getMinutes()).padStart(2, "0");
+    return `${day}/${month}/${year} · ${hours}:${minutes}`;
+  }
+
+  return trimmed;
 }
 
 export function parseVcbXml(xmlText: string): {
-  updatedAtText: string | null;
-  rates: VcbExrateRow[];
+  updatedAtVcb: string;
+  rates: VcbRateItem[];
 } {
-  const dateMatch = xmlText.match(/<DateTime>([\s\S]*?)<\/DateTime>/i);
-  const updatedAtText = dateMatch ? dateMatch[1].trim() : null;
+  const dateTimeMatch = xmlText.match(/<DateTime>([\s\S]*?)<\/DateTime>/i);
+  const updatedAtVcb = dateTimeMatch?.[1]?.trim() ?? "";
 
-  const coreSet = new Set<string>(CORE_XNK_ORDER);
-  const rows: VcbExrateRow[] = [];
-  const exrateRegex = /<Exrate\b[^>]*\/?>/gi;
-  let match: RegExpExecArray | null;
+  const parsedMap = new Map<
+    string,
+    { buyCash: number | null; buyTransfer: number | null; sell: number | null }
+  >();
 
-  while ((match = exrateRegex.exec(xmlText)) !== null) {
-    const tag = match[0];
-    const currencyCode = extractXmlAttribute(tag, "CurrencyCode").toUpperCase();
-    if (!currencyCode) continue;
+  const exrateRegex = /<Exrate\s+([^>]+?)\/>/gi;
+  let match: RegExpExecArray | null = exrateRegex.exec(xmlText);
 
-    const currencyName = extractXmlAttribute(tag, "CurrencyName");
-    const buyCash = parseVcbNumber(extractXmlAttribute(tag, "Buy"));
-    const buyTransfer = parseVcbNumber(extractXmlAttribute(tag, "Transfer"));
-    const sell = parseVcbNumber(extractXmlAttribute(tag, "Sell"));
+  while (match !== null) {
+    const attrs = match[1];
+    const getAttr = (name: string): string | undefined => {
+      const m = attrs.match(new RegExp(`${name}="([^"]*)"`, "i"));
+      return m?.[1];
+    };
 
-    let spreadVnd: number | null = null;
-    let spreadPercent: number | null = null;
-    if (sell !== null && buyTransfer !== null && buyTransfer > 0) {
-      spreadVnd = Number((sell - buyTransfer).toFixed(2));
-      spreadPercent = Number((((sell - buyTransfer) / buyTransfer) * 100).toFixed(2));
+    const code = getAttr("CurrencyCode")?.trim().toUpperCase();
+    if (code) {
+      parsedMap.set(code, {
+        buyCash: parseVcbNumber(getAttr("Buy")),
+        buyTransfer: parseVcbNumber(getAttr("Transfer")),
+        sell: parseVcbNumber(getAttr("Sell")),
+      });
     }
+    match = exrateRegex.exec(xmlText);
+  }
 
-    rows.push({
-      currencyCode,
-      currencyName,
+  const rates: VcbRateItem[] = CORE_CURRENCIES.map(({ code, nameVi }) => {
+    const found = parsedMap.get(code);
+    const buyCash = found?.buyCash ?? null;
+    const buyTransfer = found?.buyTransfer ?? null;
+    const sell = found?.sell ?? null;
+
+    const baseBuy = buyTransfer ?? buyCash;
+    const spreadVnd =
+      sell !== null && baseBuy !== null
+        ? Number((sell - baseBuy).toFixed(2))
+        : null;
+    const spreadPercent =
+      sell !== null && baseBuy !== null && baseBuy > 0
+        ? Number((((sell - baseBuy) / baseBuy) * 100).toFixed(2))
+        : null;
+
+    return {
+      code,
+      nameVi,
       buyCash,
       buyTransfer,
       sell,
       spreadVnd,
       spreadPercent,
-      isCoreXnk: coreSet.has(currencyCode),
-    });
-  }
-
-  // Sắp xếp 5 đồng tiền XNK trọng điểm lên đầu, các đồng tiền còn lại theo thứ tự bảng chữ cái
-  rows.sort((a, b) => {
-    const aIdx = CORE_XNK_ORDER.indexOf(
-      a.currencyCode as (typeof CORE_XNK_ORDER)[number]
-    );
-    const bIdx = CORE_XNK_ORDER.indexOf(
-      b.currencyCode as (typeof CORE_XNK_ORDER)[number]
-    );
-    if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-    if (aIdx !== -1) return -1;
-    if (bIdx !== -1) return 1;
-    return a.currencyCode.localeCompare(b.currencyCode);
+      spreadLevel: classifySpreadLevel(spreadPercent),
+    };
   });
 
-  return { updatedAtText, rates: rows };
+  return { updatedAtVcb, rates };
 }
 
-export async function getVcbCommercialRates(options?: {
+export async function getVietcombankRates(options?: {
   forceRefresh?: boolean;
 }): Promise<VcbRatesResponse> {
-  const cacheKey = "vcb:xml:exrates:v1";
-
-  if (!options?.forceRefresh) {
-    const cached = fxServerCache.get<VcbRatesResponse>(cacheKey);
-    if (cached) {
-      return {
-        ...cached.value,
-        cached: true,
-      };
-    }
+  const now = Date.now();
+  if (!options?.forceRefresh && cachedEntry && cachedEntry.expiresAt > now) {
+    return {
+      ...cachedEntry.payload,
+      cached: true,
+    };
   }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
     const response = await fetch(VCB_XML_URL, {
       method: "GET",
       headers: {
-        Accept: "application/xml, text/xml, */*",
-        "User-Agent": "FX-Supply-Chain/1.0 (+https://vercel.app)",
+        Accept: "application/xml, text/xml;q=0.9, */*;q=0.8",
+        "User-Agent": "FXSupplyChain/1.0 (+reference-rate-monitor)",
       },
-      signal: controller.signal,
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
       throw new Error(
-        `Vietcombank XML trả về mã lỗi HTTP ${response.status}.`
+        `Vietcombank XML phản hồi mã lỗi HTTP ${response.status}.`
       );
     }
 
     const xmlText = await response.text();
-    const parsed = parseVcbXml(xmlText);
+    const { updatedAtVcb, rates } = parseVcbXml(xmlText);
 
-    if (parsed.rates.length === 0) {
+    const hasAnySell = rates.some((r) => r.sell !== null);
+    if (!hasAnySell) {
       throw new Error(
-        "Không đọc được dữ liệu tỷ giá từ nguồn XML công khai của Vietcombank."
+        "Không đọc được dữ liệu tỷ giá hợp lệ từ nguồn XML của Vietcombank."
       );
     }
 
     const payload: VcbRatesResponse = {
-      source: "Vietcombank (XML Công khai)",
+      source: "Vietcombank XML",
       sourceUrl: VCB_XML_URL,
-      updatedAtText: parsed.updatedAtText,
-      retrievedAt: new Date().toISOString(),
+      isLive: true,
       cached: false,
-      cacheTtlSeconds: VCB_CACHE_TTL_SECONDS,
-      rates: parsed.rates,
+      updatedAtVcb,
+      updatedAtDisplayVi: formatVcbDateTimeVi(updatedAtVcb),
+      retrievedAt: new Date().toISOString(),
+      rates,
     };
 
-    fxServerCache.set(cacheKey, payload, VCB_CACHE_TTL_SECONDS);
+    cachedEntry = {
+      expiresAt: now + CACHE_TTL_MS,
+      payload,
+    };
+
     return payload;
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new Error(
-        "Hết thời gian chờ kết nối tới nguồn tỷ giá công khai của Vietcombank."
-      );
+    // Nếu có cache cũ từ phiên gần nhất, trả về kèm trạng thái cached để tránh gián đoạn đột ngột
+    if (cachedEntry) {
+      return {
+        ...cachedEntry.payload,
+        cached: true,
+      };
     }
-    throw error instanceof Error
-      ? error
-      : new Error("Không thể tải tỷ giá mua/bán từ Vietcombank.");
-  } finally {
-    clearTimeout(timeout);
+    throw error;
   }
 }

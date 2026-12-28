@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useTheme } from "@/context/ThemeContext";
 import {
   Bar,
   BarChart,
@@ -40,11 +39,13 @@ function ScenarioTooltip({ active, payload, label }: CustomTooltipProps) {
   const val = payload[0]?.value;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-lg text-xs space-y-1">
-      <div className="font-semibold text-navy-900">{label}</div>
-      <div className="font-mono text-slate-700 tabular-nums">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 shadow-lg text-xs space-y-1 dark:border-slate-700 dark:bg-slate-900">
+      <div className="font-semibold text-slate-900 dark:text-white">
+        {label}
+      </div>
+      <div className="font-mono text-slate-700 dark:text-slate-300 tabular-nums">
         Thanh toán VND:{" "}
-        <strong className="text-navy-900">
+        <strong className="text-slate-900 dark:text-white">
           {typeof item?.revisedVnd === "number"
             ? formatVnd(item.revisedVnd)
             : typeof val === "number"
@@ -56,9 +57,9 @@ function ScenarioTooltip({ active, payload, label }: CustomTooltipProps) {
         <div
           className={
             item.differenceVnd > 0
-              ? "font-mono text-rose-700 tabular-nums"
+              ? "font-mono text-[#EF4444] tabular-nums"
               : item.differenceVnd < 0
-                ? "font-mono text-teal-700 tabular-nums"
+                ? "font-mono text-[#0D9488] tabular-nums"
                 : "font-mono text-slate-500 tabular-nums"
           }
         >
@@ -74,11 +75,11 @@ function ScenarioTooltip({ active, payload, label }: CustomTooltipProps) {
 }
 
 function getBarColor(entry: ScenarioChartPoint): string {
-  if (entry.highlight) return "#10243A";
+  if (entry.highlight) return "#2563EB";
   if (entry.isCustom) return "#0F766E";
-  if (entry.impact === "favorable") return "#14B8A6";
-  if (entry.impact === "unfavorable") return "#D97706";
-  return "#10243A";
+  if (entry.impact === "favorable") return "#0D9488";
+  if (entry.impact === "unfavorable") return "#EF4444";
+  return "#2563EB";
 }
 
 export function ScenarioBarChart({
@@ -96,12 +97,6 @@ export function ScenarioBarChart({
   const domainMin = Math.max(0, Number((minVal * 0.92).toFixed(3)));
   const domainMax = Number((maxVal * 1.04).toFixed(3));
 
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-  const gridColor = isDark ? "#1E314A" : "#E2E8F0";
-  const tickColor = isDark ? "#94A3B8" : "#475569";
-  const refLineColor = isDark ? "#38BDF8" : "#0D1F33";
-
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -112,14 +107,15 @@ export function ScenarioBarChart({
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke={gridColor}
+            stroke="#94A3B8"
+            strokeOpacity={0.22}
           />
           <XAxis
             dataKey="scenario"
             interval={0}
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 10, fill: tickColor }}
+            tick={{ fontSize: 10, fill: "#64748B" }}
             dy={6}
           />
           <YAxis
@@ -127,7 +123,7 @@ export function ScenarioBarChart({
             axisLine={false}
             tickLine={false}
             width={64}
-            tick={{ fontSize: 11, fill: tickColor }}
+            tick={{ fontSize: 11, fill: "#64748B" }}
             tickFormatter={(v: number) =>
               v >= 1
                 ? `${v.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} tỷ`
@@ -138,7 +134,7 @@ export function ScenarioBarChart({
           {typeof baselineBillionVnd === "number" && (
             <ReferenceLine
               y={baselineBillionVnd}
-              stroke={refLineColor}
+              stroke="#2563EB"
               strokeDasharray="4 4"
               strokeWidth={1.25}
             />

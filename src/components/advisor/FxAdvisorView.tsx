@@ -5,19 +5,17 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
-  Calculator,
   CalendarClock,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   FileText,
-  Info,
   RefreshCw,
   Scale,
   ShieldAlert,
-  ShieldCheck,
 } from "lucide-react";
 import { PageHeader } from "@/components/navigation/PageHeader";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, DemoBadge } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
 import {
   Card,
@@ -31,6 +29,7 @@ import {
   evaluateFxAdvisor,
   FX_ADVISOR_COMPLIANCE_NOTICE,
   type AdvisorPriority,
+  type FxAdvisorRecommendation,
   type TradeClassification,
 } from "@/lib/advisor/fxAdvisorEngine";
 import {
@@ -44,7 +43,8 @@ import { useContracts } from "@/hooks/useContracts";
 import { useFxLatestRates } from "@/hooks/useFxRates";
 import { formatObservationDateVi } from "@/lib/fx/client";
 import { getDemoScenarioById } from "@/lib/demo/presentationMode";
-import { DemoBadge } from "@/components/ui/Badge";
+import { ActionSplitProposalCard } from "@/components/advisor/ActionSplitProposalCard";
+import { cn } from "@/lib/utils";
 
 const ADVISOR_PAIRS = ["USD/VND", "EUR/VND", "CNY/VND", "JPY/VND", "KRW/VND"];
 
@@ -54,15 +54,175 @@ function parseNumeric(raw: string): number {
   return Number(cleaned);
 }
 
-function priorityVariant(priority: AdvisorPriority) {
-  if (priority === "Ưu tiên cao") return "danger" as const;
-  if (priority === "Khuyến nghị") return "teal" as const;
-  return "navy" as const;
+function priorityBadgeStyle(priority: AdvisorPriority): {
+  variant: "danger" | "neutral" | "navy";
+} {
+  if (priority === "Ưu tiên cao") return { variant: "danger" };
+  if (priority === "Khuyến nghị") return { variant: "navy" };
+  return { variant: "neutral" };
+}
+
+function RecommendationAccordionCard({
+  rec,
+  tradeType,
+  expanded,
+  onToggle,
+}: {
+  rec: FxAdvisorRecommendation;
+  tradeType: TradeClassification;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const badgeStyle = priorityBadgeStyle(rec.priority);
+
+  return (
+    <Card className="overflow-hidden transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+      <div className="p-5">
+        {/* Phần tóm tắt hiển thị ngay — đọc hiểu trong 5 giây */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2 min-w-0 flex-1">
+            {/* Dòng 1: Badge mức ưu tiên + Loại hành động ngắn gọn */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={badgeStyle.variant} dot>
+                {rec.priority}
+              </Badge>
+              <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                {rec.categoryLabel}
+              </span>
+            </div>
+
+            {/* Dòng 2: Tiêu đề hành động rõ ràng, nói thẳng con số */}
+            <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+              {rec.title}
+            </h3>
+
+            {/* Dòng 3: Đúng 1 câu giải thích dễ hiểu bằng tiếng Việt bình dân */}
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300 tabular-nums">
+              <span className="font-medium text-slate-800 dark:text-slate-200">
+                Vì sao cần làm:{" "}
+              </span>
+              {rec.summary}
+            </p>
+          </div>
+
+          {/* Nút thu gọn / mở rộng chi tiết (mặc định đóng gọn) */}
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#E2E8F0] bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white cursor-pointer whitespace-nowrap"
+          >
+            <span>
+              {expanded ? "Thu gọn chi tiết" : "Xem phép tính & giả định"}
+            </span>
+            {expanded ? (
+              <ChevronUp className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            )}
+          </button>
+        </div>
+
+        {/* Phần chi tiết mở ra khi bấm — sạch sẽ, dùng font sans-serif + tabular-nums, không lồng 4 hộp màu */}
+        {expanded && (
+          <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800 space-y-4 text-sm">
+            <ul className="space-y-2.5 text-slate-700 dark:text-slate-300 leading-relaxed">
+              <li className="flex items-start gap-2.5">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" />
+                <div className="tabular-nums">
+                  <strong className="font-semibold text-slate-900 dark:text-white">
+                    Lý do đề xuất:{" "}
+                  </strong>
+                  {rec.triggerCondition}
+                </div>
+              </li>
+
+              <li className="flex items-start gap-2.5">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" />
+                <div className="tabular-nums">
+                  <strong className="font-semibold text-slate-900 dark:text-white">
+                    {tradeType === "import"
+                      ? "Ảnh hưởng nếu tỷ giá tăng: "
+                      : "Ảnh hưởng nếu tỷ giá giảm: "}
+                  </strong>
+                  {rec.financialReasoning}
+                </div>
+              </li>
+            </ul>
+
+            {/* Phép tính minh họa tách thành bảng gọn gàng (không nối bằng dấu | trên 1 dòng dài) */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Phép tính minh họa
+              </div>
+
+              {rec.calculationRows && rec.calculationRows.length > 0 ? (
+                <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E2E8F0] bg-slate-50/70 text-[11px] font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
+                        <th className="px-3.5 py-2">Kịch bản thử nghiệm</th>
+                        <th className="px-3.5 py-2 text-right">Mức quy đổi</th>
+                        <th className="px-3.5 py-2 text-right">Thành tiền VND</th>
+                        <th className="px-3.5 py-2 text-right">Chênh lệch</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {rec.calculationRows.map((row) => (
+                        <tr key={row.label}>
+                          <td className="px-3.5 py-2.5 font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                            {row.label}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-right text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                            {row.rateText ?? "—"}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-right font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                            {row.amountText}
+                          </td>
+                          <td
+                            className={cn(
+                              "px-3.5 py-2.5 text-right font-medium tabular-nums whitespace-nowrap",
+                              row.tone === "danger"
+                                ? "text-[#DC2626] dark:text-red-400"
+                                : row.tone === "warn"
+                                  ? "text-amber-700 dark:text-amber-300"
+                                  : "text-slate-500 dark:text-slate-400"
+                            )}
+                          >
+                            {row.diffText ?? "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-700 dark:text-slate-300 tabular-nums">
+                  {rec.supportingCalculation}
+                </p>
+              )}
+            </div>
+
+            {/* Lưu ý & giả định dạng dòng gọn nhẹ */}
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 tabular-nums">
+              <strong className="font-semibold text-slate-700 dark:text-slate-300">
+                Lưu ý &amp; giả định:{" "}
+              </strong>
+              {rec.limitationsAndAssumptions}
+            </p>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
 }
 
 export function FxAdvisorView() {
   const searchParams = useSearchParams();
   const initialContractId = searchParams.get("contractId") ?? "";
+  const queryCurrency = searchParams.get("currency");
+  const queryAmount = searchParams.get("amount");
+  const queryRate = searchParams.get("rate");
   const demoScenarioId = searchParams.get("demo");
   const activeDemoScenario = React.useMemo(
     () => getDemoScenarioById(demoScenarioId),
@@ -78,18 +238,25 @@ export function FxAdvisorView() {
     activeDemoScenario?.tradeType ?? "import"
   );
   const [currency, setCurrency] = React.useState<string>(
-    activeDemoScenario?.currency ?? "USD"
+    queryCurrency?.toUpperCase() || activeDemoScenario?.currency || "USD"
   );
   const [contractValue, setContractValue] = React.useState(
-    activeDemoScenario ? String(activeDemoScenario.contractValue) : "85000"
+    queryAmount ||
+      (activeDemoScenario ? String(activeDemoScenario.contractValue) : "85000")
   );
   const [paymentDate, setPaymentDate] = React.useState(
     activeDemoScenario?.paymentDate ?? "2027-01-26"
   );
   const [currentReferenceRate, setCurrentReferenceRate] = React.useState(
-    activeDemoScenario
-      ? String(activeDemoScenario.referenceRateFallback)
-      : "26016"
+    queryRate ||
+      (activeDemoScenario
+        ? String(activeDemoScenario.referenceRateFallback)
+        : "26016")
+  );
+
+  // Mặc định toàn bộ chi tiết 5 khuyến nghị đều đóng gọn để đọc nhanh trong 5 giây
+  const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>(
+    {}
   );
 
   React.useEffect(() => {
@@ -105,7 +272,11 @@ export function FxAdvisorView() {
   // Nếu mở từ trang Chi tiết hợp đồng (/advisor?contractId=...), tự nạp thông số hợp đồng đó
   const appliedUrlContractRef = React.useRef(false);
   React.useEffect(() => {
-    if (!initialContractId || appliedUrlContractRef.current || contracts.length === 0) {
+    if (
+      !initialContractId ||
+      appliedUrlContractRef.current ||
+      contracts.length === 0
+    ) {
       return;
     }
     const found = contracts.find((c) => c.id === initialContractId);
@@ -116,22 +287,16 @@ export function FxAdvisorView() {
       setCurrency(found.currency);
       setContractValue(String(found.contractAmount));
       setPaymentDate(found.paymentDueDate);
-      const liveQuote = liveRatesHook.data?.quotes.find(
-        (q) => q.pair === `${found.currency}/VND` && q.status === "available" && q.rate !== null
-      );
-      setCurrentReferenceRate(
-        String(liveQuote?.rate ?? found.budgetExchangeRate)
-      );
+      setCurrentReferenceRate(String(found.budgetExchangeRate));
     }
-  }, [initialContractId, contracts, liveRatesHook.data]);
+  }, [initialContractId, contracts]);
 
   const activeLiveQuote = React.useMemo(() => {
     const pair = `${currency}/VND`;
-    return (
-      liveRatesHook.data?.quotes.find(
-        (q) => q.pair === pair && q.status === "available" && q.rate !== null
-      ) ?? null
-    );
+    const quote = liveRatesHook.data?.quotes.find((q) => q.pair === pair);
+    return quote && quote.status === "available" && quote.rate !== null
+      ? quote
+      : null;
   }, [liveRatesHook.data, currency]);
 
   const handleLoadFromContract = (contractId: string) => {
@@ -139,32 +304,20 @@ export function FxAdvisorView() {
     if (!contractId) return;
     const found = contracts.find((c) => c.id === contractId);
     if (!found) return;
-
     setTradeType(found.tradeType);
     setCurrency(found.currency);
     setContractValue(String(found.contractAmount));
     setPaymentDate(found.paymentDueDate);
-    const liveQuote = liveRatesHook.data?.quotes.find(
-      (q) =>
-        q.pair === `${found.currency}/VND` &&
-        q.status === "available" &&
-        q.rate !== null
-    );
-    setCurrentReferenceRate(
-      String(liveQuote?.rate ?? found.budgetExchangeRate)
-    );
+    setCurrentReferenceRate(String(found.budgetExchangeRate));
   };
 
   const handleCurrencyChange = (nextCurrency: string) => {
     setCurrency(nextCurrency);
-    const matched = liveRatesHook.data?.quotes.find(
-      (q) =>
-        q.pair === `${nextCurrency}/VND` &&
-        q.status === "available" &&
-        q.rate !== null
+    const quote = liveRatesHook.data?.quotes.find(
+      (q) => q.pair === `${nextCurrency}/VND`
     );
-    if (matched && matched.rate !== null) {
-      setCurrentReferenceRate(String(matched.rate));
+    if (quote && quote.status === "available" && quote.rate !== null) {
+      setCurrentReferenceRate(String(quote.rate));
     }
   };
 
@@ -177,7 +330,6 @@ export function FxAdvisorView() {
   const parsedValue = parseNumeric(contractValue);
   const parsedRate = parseNumeric(currentReferenceRate);
 
-  // Chạy trước mô phỏng kịch bản từ Module 3 rồi truyền vào Trợ lý FX
   const scenarioSimulation = React.useMemo(() => {
     return simulateFxRisk({
       contractCurrency: currency,
@@ -211,16 +363,38 @@ export function FxAdvisorView() {
     return advisorResult.errors.find((e) => e.field === field)?.message;
   };
 
+  const toggleCard = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const allExpanded =
+    advisorResult.ok &&
+    advisorResult.recommendations.length > 0 &&
+    advisorResult.recommendations.every((rec) => Boolean(expandedIds[rec.id]));
+
+  const handleToggleAll = () => {
+    if (!advisorResult.ok) return;
+    if (allExpanded) {
+      setExpandedIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const rec of advisorResult.recommendations) {
+        next[rec.id] = true;
+      }
+      setExpandedIds(next);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Trợ lý hỗ trợ quyết định FX"
-        description="Hệ thống hỗ trợ ra quyết định theo quy tắc minh bạch: kết hợp loại hình xuất/nhập khẩu, lịch thanh toán, tỷ giá tham chiếu và kết quả mô phỏng kịch bản."
-        breadcrumbs={[{ label: "Trợ lý tư vấn FX" }]}
+        title="Tư vấn phòng vệ tỷ giá"
+        description="Khuyến nghị phòng vệ theo quy tắc minh bạch."
+        breadcrumbs={[{ label: "Tư vấn phòng vệ" }]}
         badge={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="teal" dot>
-              Động cơ quy tắc minh bạch
+              Quy tắc minh bạch
             </Badge>
             {activeDemoScenario && (
               <DemoBadge
@@ -243,32 +417,29 @@ export function FxAdvisorView() {
 
       {/* Biểu ngữ tuân thủ bắt buộc: không dự báo, không cam kết, không phải tư vấn đầu tư */}
       <div
-        className="flex items-start gap-3 rounded-xl border border-amber-200/90 bg-amber-50/75 px-4 py-3.5 text-amber-950"
+        className="flex items-start gap-3 rounded-xl border border-amber-200/90 bg-amber-50/75 px-4 py-3 text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
         role="note"
       >
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-        <p className="text-xs sm:text-sm leading-relaxed">
-          {FX_ADVISOR_COMPLIANCE_NOTICE}
-        </p>
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+        <p className="text-xs leading-relaxed">{FX_ADVISOR_COMPLIANCE_NOTICE}</p>
       </div>
 
-      {/* Bố cục 2 phần: Biểu mẫu thông số đầu vào + Giải thích chiều tác động & Kịch bản */}
+      {/* Bố cục 2 phần: Thông tin khoản thanh toán + Giải thích chiều rủi ro & Kịch bản */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Cột trái: Thông số hợp đồng cần phân tích */}
+        {/* Cột trái: Thông tin khoản thanh toán ngoại tệ */}
         <Card className="xl:col-span-5">
           <CardHeader>
             <div>
-              <CardTitle>Thông số vị thế ngoại tệ</CardTitle>
+              <CardTitle>Thông tin khoản ngoại tệ</CardTitle>
               <CardDescription className="mt-1">
-                Nhập trực tiếp hoặc nạp nhanh từ danh sách hợp đồng đã lưu.
+                Nhập trực tiếp hoặc chọn nhanh từ hợp đồng đã lưu.
               </CardDescription>
             </div>
           </CardHeader>
 
           <CardContent className="space-y-4">
-            {/* Nạp nhanh từ hợp đồng đã lưu */}
             <FormField
-              label="Nạp nhanh từ hợp đồng đã lưu (tùy chọn)"
+              label="Chọn từ hợp đồng đã lưu (tùy chọn)"
               htmlFor="adv-contract-select"
             >
               <Select
@@ -276,7 +447,7 @@ export function FxAdvisorView() {
                 value={selectedContractId}
                 onChange={(e) => handleLoadFromContract(e.target.value)}
               >
-                <option value="">— Nhập thủ công thông số bên dưới —</option>
+                <option value="">— Nhập thủ công bên dưới —</option>
                 {contracts.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.contractReference} · {c.supplier} ({c.currency})
@@ -285,10 +456,9 @@ export function FxAdvisorView() {
               </Select>
             </FormField>
 
-            {/* Phân loại Nhập khẩu / Xuất khẩu */}
             <div>
-              <div className="mb-1.5 text-xs font-semibold text-slate-700">
-                Phân loại giao dịch <span className="text-rose-500">*</span>
+              <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Loại giao dịch <span className="text-rose-500">*</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -337,7 +507,7 @@ export function FxAdvisorView() {
                   inputMode="decimal"
                   value={contractValue}
                   onChange={(e) => setContractValue(e.target.value)}
-                  className="font-mono tabular-nums"
+                  className="tabular-nums"
                 />
               </FormField>
             </div>
@@ -353,7 +523,7 @@ export function FxAdvisorView() {
                 type="date"
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                className="font-mono"
+                className="tabular-nums"
               />
             </FormField>
 
@@ -365,7 +535,7 @@ export function FxAdvisorView() {
               helperText={
                 activeLiveQuote
                   ? `Frankfurter API v2 (${formatObservationDateVi(activeLiveQuote.observationDate)}): ${formatExchangeRate(activeLiveQuote.rate ?? 0, "VND")} ₫`
-                  : "Tỷ giá tham chiếu dùng làm mức cơ sở mô phỏng."
+                  : "Tỷ giá tham chiếu làm mức cơ sở."
               }
             >
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -375,7 +545,7 @@ export function FxAdvisorView() {
                   inputMode="decimal"
                   value={currentReferenceRate}
                   onChange={(e) => setCurrentReferenceRate(e.target.value)}
-                  className="font-mono tabular-nums flex-1"
+                  className="tabular-nums flex-1"
                 />
                 <Button
                   variant="secondary"
@@ -391,20 +561,20 @@ export function FxAdvisorView() {
                     )
                   }
                 >
-                  Dùng tỷ giá API v2
+                  Lấy tỷ giá Live
                 </Button>
               </div>
             </FormField>
           </CardContent>
         </Card>
 
-        {/* Cột phải: Giải thích cơ chế tác động tỷ giá + Tóm tắt kịch bản */}
-        <div className="xl:col-span-7 space-y-6">
+        {/* Cột phải: Giải thích chiều rủi ro + 3 thẻ kịch bản thử nghiệm */}
+        <div className="xl:col-span-7 space-y-5">
           {!advisorResult.ok ? (
             <Card className="p-6">
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
-                <div className="space-y-1 text-xs text-rose-900">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 flex items-start gap-3 dark:border-rose-900/70 dark:bg-rose-950/40">
+                <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+                <div className="space-y-1 text-xs text-rose-900 dark:text-rose-200">
                   <div className="font-semibold">
                     Chưa thể tạo khuyến nghị hỗ trợ quyết định
                   </div>
@@ -418,17 +588,17 @@ export function FxAdvisorView() {
             </Card>
           ) : (
             <>
-              {/* Thẻ giải thích chiều rủi ro riêng cho Nhập khẩu hoặc Xuất khẩu */}
-              <Card className="overflow-hidden border-navy-200 bg-gradient-to-r from-navy-900 to-navy-800 text-white">
-                <CardContent className="p-6 space-y-4">
+              {/* Thẻ giải thích chiều rủi ro */}
+              <Card className="overflow-hidden border-[#2563EB]/20 bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] text-white dark:border-blue-800">
+                <CardContent className="p-5 sm:p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-300 border border-teal-400/30">
-                      <Scale className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-blue-100 border border-white/20">
+                      <Scale className="h-3.5 w-3.5 text-teal-300" />
                       {advisorResult.tradeType === "import"
                         ? "Góc nhìn Doanh nghiệp Nhập khẩu"
                         : "Góc nhìn Doanh nghiệp Xuất khẩu"}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-300 font-mono">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-blue-100 tabular-nums">
                       <CalendarClock className="h-3.5 w-3.5 text-teal-300" />
                       {advisorResult.daysUntilPayment < 0
                         ? `Quá hạn ${Math.abs(advisorResult.daysUntilPayment)} ngày`
@@ -440,25 +610,25 @@ export function FxAdvisorView() {
                     <h2 className="text-lg font-bold tracking-tight">
                       {advisorResult.directionExplanation.headline}
                     </h2>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-200">
+                    <p className="mt-1.5 text-sm leading-relaxed text-blue-100/90">
                       {advisorResult.directionExplanation.explanation}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-white/15 pt-4 text-xs">
-                    <div className="rounded-xl bg-white/8 px-3.5 py-2.5 border border-white/10">
+                    <div className="rounded-xl bg-white/10 px-3.5 py-2.5 border border-white/15">
                       <div className="text-amber-300 font-semibold">
                         Chiều biến động bất lợi
                       </div>
-                      <div className="mt-1 text-slate-200">
+                      <div className="mt-1 text-blue-50">
                         {advisorResult.directionExplanation.adverseDirectionLabel}
                       </div>
                     </div>
-                    <div className="rounded-xl bg-white/8 px-3.5 py-2.5 border border-white/10">
+                    <div className="rounded-xl bg-white/10 px-3.5 py-2.5 border border-white/15">
                       <div className="text-teal-300 font-semibold">
                         Chiều biến động thuận lợi
                       </div>
-                      <div className="mt-1 text-slate-200">
+                      <div className="mt-1 text-blue-50">
                         {advisorResult.directionExplanation.favorableDirectionLabel}
                       </div>
                     </div>
@@ -466,16 +636,16 @@ export function FxAdvisorView() {
                 </CardContent>
               </Card>
 
-              {/* Tóm tắt số liệu đầu vào từ kết quả mô phỏng kịch bản */}
+              {/* 3 thẻ tóm tắt kịch bản thử nghiệm */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Card className="p-4">
-                  <div className="text-xs text-slate-500">
-                    Quy đổi cơ sở (0%)
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Mức hiện tại (0%)
                   </div>
-                  <div className="mt-1.5 font-mono text-base font-bold text-navy-900 tabular-nums whitespace-nowrap">
+                  <div className="mt-1.5 text-lg font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                     {formatVnd(advisorResult.baselineVnd)}
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500 font-mono">
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     {formatCurrencyAmount(
                       advisorResult.contractValue,
                       advisorResult.currency
@@ -483,16 +653,16 @@ export function FxAdvisorView() {
                   </div>
                 </Card>
 
-                <Card className="p-4 border-amber-200 bg-amber-50/40">
-                  <div className="text-xs text-slate-600">
-                    Bất lợi vừa (
+                <Card className="p-4 border-amber-200 bg-amber-50/40 dark:border-amber-800/70 dark:bg-amber-950/35">
+                  <div className="text-xs font-medium text-slate-600 dark:text-amber-200">
+                    Kịch bản thử nghiệm (
                     {formatPercentVi(
                       advisorResult.adverseModerateScenario.shockPercent,
                       { decimals: 0 }
                     )}
                     )
                   </div>
-                  <div className="mt-1.5 font-mono text-base font-bold text-amber-900 tabular-nums whitespace-nowrap">
+                  <div className="mt-1.5 text-lg font-semibold tracking-tight text-amber-900 dark:text-amber-300 tabular-nums whitespace-nowrap">
                     {advisorResult.adverseModerateScenario.differenceVnd > 0
                       ? "+"
                       : ""}
@@ -500,22 +670,22 @@ export function FxAdvisorView() {
                       advisorResult.adverseModerateScenario.differenceVnd
                     )}
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-600 font-mono">
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
                     Tổng:{" "}
                     {formatVnd(advisorResult.adverseModerateScenario.revisedVnd)}
                   </div>
                 </Card>
 
-                <Card className="p-4 border-rose-200 bg-rose-50/40">
-                  <div className="text-xs text-slate-600">
-                    Bất lợi mạnh (
+                <Card className="p-4 border-red-200 bg-[#FEF2F2]/60 dark:border-red-900/70 dark:bg-red-950/35">
+                  <div className="text-xs font-medium text-slate-600 dark:text-red-200">
+                    Kịch bản thử nghiệm (
                     {formatPercentVi(
                       advisorResult.adverseSevereScenario.shockPercent,
                       { decimals: 0 }
                     )}
                     )
                   </div>
-                  <div className="mt-1.5 font-mono text-base font-bold text-rose-700 tabular-nums whitespace-nowrap">
+                  <div className="mt-1.5 text-lg font-semibold tracking-tight text-[#EF4444] dark:text-red-300 tabular-nums whitespace-nowrap">
                     {advisorResult.adverseSevereScenario.differenceVnd > 0
                       ? "+"
                       : ""}
@@ -523,7 +693,7 @@ export function FxAdvisorView() {
                       advisorResult.adverseSevereScenario.differenceVnd
                     )}
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-600 font-mono">
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
                     Tổng:{" "}
                     {formatVnd(advisorResult.adverseSevereScenario.revisedVnd)}
                   </div>
@@ -534,97 +704,59 @@ export function FxAdvisorView() {
         </div>
       </div>
 
-      {/* Danh sách 5 khuyến nghị thực tế minh bạch đầy đủ 4 thành phần */}
+      {/* Đề xuất phân bổ Forward / Spot */}
+      {advisorResult.ok && (
+        <ActionSplitProposalCard
+          tradeType={advisorResult.tradeType}
+          currency={advisorResult.currency}
+          foreignAmount={advisorResult.contractValue}
+          baselineRate={advisorResult.currentReferenceRate}
+          shockPercent={advisorResult.adverseModerateScenario.shockPercent}
+          primaryActionHref="/contracts"
+          primaryActionLabel="Quản lý hợp đồng phòng vệ"
+        />
+      )}
+
+      {/* Danh sách 5 khuyến nghị dạng Tóm tắt trước – Chi tiết mở sau (Accordion) */}
       {advisorResult.ok && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-navy-900">
-                Khuyến nghị hành động theo quy tắc minh bạch (
-                {advisorResult.recommendations.length} hạng mục)
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Việc cần làm được đề xuất ({advisorResult.recommendations.length})
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Mỗi khuyến nghị đều trình bày rõ điều kiện kích hoạt, cơ sở tài chính, phép tính hỗ trợ và các giới hạn/giả định đi kèm.
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Đọc nhanh tóm tắt từng hành động, bấm mở để xem phép tính và giả định chi tiết.
               </p>
             </div>
-            <LinkButton
-              href="/contracts"
-              size="sm"
-              variant="secondary"
-              leftIcon={<FileText className="h-3.5 w-3.5" />}
-            >
-              Xem danh sách hợp đồng
-            </LinkButton>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleToggleAll}
+              >
+                {allExpanded ? "Thu gọn tất cả" : "Mở tất cả chi tiết"}
+              </Button>
+              <LinkButton
+                href="/contracts"
+                size="sm"
+                variant="secondary"
+                leftIcon={<FileText className="h-3.5 w-3.5" />}
+              >
+                Danh sách hợp đồng
+              </LinkButton>
+            </div>
           </div>
 
-          <div className="space-y-4">
-            {advisorResult.recommendations.map((rec, index) => (
-              <Card key={rec.id} className="overflow-hidden">
-                <CardContent className="p-5 space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={priorityVariant(rec.priority)} dot>
-                          {rec.priority}
-                        </Badge>
-                        <Badge variant="neutral">{rec.categoryLabel}</Badge>
-                        <span className="font-mono text-[11px] text-slate-400">
-                          Quy tắc #{index + 1}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-semibold text-navy-900">
-                        {rec.title}
-                      </h3>
-                      <p className="text-sm leading-relaxed text-slate-600">
-                        {rec.summary}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 4 thành phần bắt buộc của từng khuyến nghị */}
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-navy-900">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
-                        <span>1. Điều kiện kích hoạt</span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-slate-700">
-                        {rec.triggerCondition}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-navy-900">
-                        <ShieldCheck className="h-3.5 w-3.5 text-navy-700" />
-                        <span>2. Cơ sở phân tích tài chính</span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-slate-700">
-                        {rec.financialReasoning}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
-                        <Calculator className="h-3.5 w-3.5 text-teal-700" />
-                        <span>3. Phép tính hỗ trợ</span>
-                      </div>
-                      <p className="font-mono text-[11px] leading-relaxed text-teal-950">
-                        {rec.supportingCalculation}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
-                        <Info className="h-3.5 w-3.5 text-amber-700" />
-                        <span>4. Giới hạn & Giả định</span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-amber-950/90">
-                        {rec.limitationsAndAssumptions}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+          <div className="space-y-3">
+            {advisorResult.recommendations.map((rec) => (
+              <RecommendationAccordionCard
+                key={rec.id}
+                rec={rec}
+                tradeType={advisorResult.tradeType}
+                expanded={Boolean(expandedIds[rec.id])}
+                onToggle={() => toggleCard(rec.id)}
+              />
             ))}
           </div>
         </section>

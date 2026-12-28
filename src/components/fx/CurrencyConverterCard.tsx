@@ -179,7 +179,7 @@ export function CurrencyConverterCard({
                     aria-label="Đảo chiều cặp tiền tệ"
                     className="h-10 w-full sm:w-10 px-0"
                   >
-                    <ArrowLeftRight className="h-4 w-4 text-navy-900" />
+                    <ArrowLeftRight className="h-4 w-4 text-slate-700 dark:text-slate-200" />
                   </Button>
                 </div>
 
@@ -234,10 +234,10 @@ export function CurrencyConverterCard({
             {/* Cột phải: Kết quả quy đổi + Nguồn + Ngày quan sát + Công thức */}
             <div className="lg:col-span-6">
               {conversion.ok ? (
-                <div className="h-full rounded-2xl border border-slate-200 bg-slate-50/60 p-5 flex flex-col justify-between space-y-4">
+                <div className="h-full rounded-2xl border border-[#E2E8F0] bg-slate-50/70 p-5 flex flex-col justify-between space-y-4 dark:border-slate-800 dark:bg-slate-800/40">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-500">
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         Kết quả quy đổi tham chiếu
                       </span>
                       <Badge variant={METHOD_BADGES[conversion.method].variant}>
@@ -248,14 +248,14 @@ export function CurrencyConverterCard({
                       </Badge>
                     </div>
 
-                    <div className="mt-2 font-mono text-2xl sm:text-3xl font-bold text-navy-900 tabular-nums break-words">
+                    <div className="mt-2 font-mono text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tabular-nums break-words">
                       {formatCurrencyAmount(
                         conversion.convertedAmount,
                         conversion.toCurrency
                       )}
                     </div>
 
-                    <div className="mt-1 font-mono text-xs text-teal-700 tabular-nums">
+                    <div className="mt-1 font-mono text-xs text-[#0D9488] dark:text-teal-400 tabular-nums">
                       1 {conversion.fromCurrency} ={" "}
                       {formatExchangeRate(
                         conversion.effectiveRate,
@@ -266,14 +266,14 @@ export function CurrencyConverterCard({
                   </div>
 
                   {/* Chi tiết công thức tính */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
-                    <div className="font-semibold text-navy-900">
+                  <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 space-y-2 text-xs dark:border-slate-700 dark:bg-slate-900">
+                    <div className="font-semibold text-slate-900 dark:text-white">
                       Công thức & Diễn giải từng bước
                     </div>
-                    <div className="rounded-lg bg-navy-50/70 px-3 py-2 font-mono text-[11px] text-navy-900 break-words">
+                    <div className="rounded-lg bg-[#EFF6FF] px-3 py-2 font-mono text-[11px] text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-300 break-words">
                       {conversion.formula}
                     </div>
-                    <ul className="list-disc pl-4 space-y-1 text-slate-600 leading-relaxed">
+                    <ul className="list-disc pl-4 space-y-1 text-slate-600 dark:text-slate-300 leading-relaxed">
                       {conversion.steps.map((step, idx) => (
                         <li key={idx}>{step}</li>
                       ))}
@@ -281,16 +281,16 @@ export function CurrencyConverterCard({
                   </div>
 
                   {/* Nguồn và ngày quan sát */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] dark:border-slate-700 pt-3 text-[11px] text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
-                      <Database className="h-3.5 w-3.5 text-teal-600" />
+                      <Database className="h-3.5 w-3.5 text-[#0D9488]" />
                       <span>{conversion.source}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5 text-slate-400" />
                       <span>
                         Ngày quan sát:{" "}
-                        <strong className="font-mono text-slate-700">
+                        <strong className="font-mono text-slate-700 dark:text-slate-200">
                           {formatObservationDateVi(conversion.observationDate)}
                         </strong>
                       </span>
@@ -298,15 +298,15 @@ export function CurrencyConverterCard({
                   </div>
                 </div>
               ) : (
-                <div className="h-full rounded-2xl border border-amber-200 bg-amber-50/60 p-5 flex items-start gap-3">
-                  <AlertCircle className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
+                <div className="h-full rounded-2xl border border-amber-200 bg-amber-50/60 p-5 flex items-start gap-3 dark:border-amber-800/70 dark:bg-amber-950/40">
+                  <AlertCircle className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400 mt-0.5" />
                   <div className="space-y-1.5 text-xs">
-                    <div className="font-semibold text-amber-950">
+                    <div className="font-semibold text-amber-950 dark:text-amber-200">
                       {conversion.code === "INVALID_INPUT"
                         ? "Dữ liệu đầu vào chưa hợp lệ"
                         : "Không đủ tỷ giá để quy đổi"}
                     </div>
-                    <p className="text-amber-900/90 leading-relaxed">
+                    <p className="text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
                       {conversion.message}
                     </p>
                   </div>

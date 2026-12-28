@@ -45,8 +45,8 @@ export default function KnowledgePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Thư viện tri thức FX & Xuất nhập khẩu"
-        description="Tài liệu nền tảng giúp đội ngũ tài chính và thu mua doanh nghiệp Việt Nam nắm vững nghiệp vụ ngoại hối và thanh toán quốc tế."
+        title="Thư viện kiến thức FX"
+        description="Tài liệu ngoại hối và xuất nhập khẩu."
         breadcrumbs={[{ label: "Thư viện tri thức" }]}
       />
 
@@ -56,7 +56,7 @@ export default function KnowledgePage() {
       />
 
       {/* Bộ lọc danh mục + Tìm kiếm */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((category) => (
             <Button
@@ -115,15 +115,15 @@ export default function KnowledgePage() {
                   </span>
                 </div>
 
-                <h3 className="mt-3.5 text-base font-semibold leading-snug text-navy-900">
+                <h3 className="mt-3.5 text-base font-semibold leading-snug text-slate-900 dark:text-white">
                   {article.title}
                 </h3>
 
-                <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600">
+                <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   {article.summary}
                 </p>
 
-                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5">
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-3.5">
                   <Badge variant="neutral">Cấp độ: {article.level}</Badge>
                   <Button
                     variant="ghost"
@@ -159,16 +159,16 @@ export default function KnowledgePage() {
               <Badge variant="teal">{activeArticle.category}</Badge>
               <DemoBadge label="Tóm tắt mẫu DEMO" />
             </div>
-            <p className="text-sm leading-relaxed text-slate-700">
+            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
               {activeArticle.summary}
             </p>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-navy-900">
+            <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/70 p-4 space-y-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
                 Điểm trọng tâm cần nắm
               </div>
               {activeArticle.keyPoints.map((point, idx) => (
-                <div key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600 mt-0.5" />
+                <div key={idx} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0D9488] mt-0.5" />
                   <span>{point}</span>
                 </div>
               ))}

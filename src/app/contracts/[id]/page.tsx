@@ -90,7 +90,7 @@ export default function ContractDetailPage() {
     return (
       <div className="py-10 max-w-xl mx-auto">
         <EmptyState
-          icon={<FileText className="h-6 w-6 text-navy-900" />}
+          icon={<FileText className="h-6 w-6 text-slate-700 dark:text-slate-200" />}
           title="Không tìm thấy hợp đồng yêu cầu"
           description="Hợp đồng có thể đã bị xóa hoặc đường dẫn không tồn tại trong kho lưu trữ hiện tại."
           action={
@@ -191,8 +191,8 @@ export default function ContractDetailPage() {
           className={cn(
             "flex items-start gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm",
             metrics.deadlineAlert === "overdue"
-              ? "border-rose-200 bg-rose-50 text-rose-950"
-              : "border-amber-200 bg-amber-50 text-amber-950"
+              ? "border-rose-200 bg-rose-50 text-rose-950 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200"
+              : "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
           )}
         >
           <AlertTriangle
@@ -231,27 +231,27 @@ export default function ContractDetailPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-                <div className="text-xs text-slate-500">Mã tham chiếu</div>
-                <div className="mt-1 font-mono text-sm font-bold text-navy-900">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="text-xs text-slate-500 dark:text-slate-400">Mã tham chiếu</div>
+                <div className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-white">
                   {contract.contractReference}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-                <div className="text-xs text-slate-500">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   Nhà cung cấp / Đối tác
                 </div>
-                <div className="mt-1 text-sm font-semibold text-navy-900">
+                <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                   {contract.supplier}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-                <div className="text-xs text-slate-500">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   Giá trị hợp đồng ngoại tệ
                 </div>
-                <div className="mt-1 font-mono text-base font-bold text-navy-900 tabular-nums">
+                <div className="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white tabular-nums">
                   {formatCurrencyAmount(
                     contract.contractAmount,
                     contract.currency
@@ -259,36 +259,36 @@ export default function ContractDetailPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-                <div className="text-xs text-slate-500">Loại hình & Ngoại tệ</div>
-                <div className="mt-1 text-sm font-semibold text-slate-800">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="text-xs text-slate-500 dark:text-slate-400">Loại hình & Ngoại tệ</div>
+                <div className="mt-1 text-sm font-semibold text-slate-800 dark:text-slate-200">
                   {TRADE_TYPE_LABELS[contract.tradeType]} · {contract.currency}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-                <div className="text-xs text-slate-500">Ngày ký hợp đồng</div>
-                <div className="mt-1 font-mono text-sm font-medium text-slate-800">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="text-xs text-slate-500 dark:text-slate-400">Ngày ký hợp đồng</div>
+                <div className="mt-1 font-mono text-sm font-medium text-slate-800 dark:text-slate-200">
                   {contract.signingDate}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-                <div className="text-xs text-slate-500">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
                   Ngày đến hạn thanh toán
                 </div>
-                <div className="mt-1 flex items-center gap-2 font-mono text-sm font-semibold text-navy-900">
-                  <CalendarClock className="h-4 w-4 text-teal-600" />
+                <div className="mt-1 flex items-center gap-2 font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                  <CalendarClock className="h-4 w-4 text-[#0D9488]" />
                   <span>{contract.paymentDueDate}</span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200/80 bg-white p-4 space-y-1">
-              <div className="text-xs font-semibold text-navy-900">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-1 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">
                 Ghi chú chứng từ & điều khoản
               </div>
-              <p className="text-sm leading-relaxed text-slate-600">
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                 {contract.notes?.trim()
                   ? contract.notes
                   : "Chưa có ghi chú bổ sung cho hợp đồng này."}
@@ -308,14 +308,14 @@ export default function ContractDetailPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-2xl bg-navy-900 p-5 text-white space-y-3">
-              <div className="text-xs text-slate-300">
+            <div className="rounded-2xl bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] p-5 text-white space-y-3">
+              <div className="text-xs text-blue-100">
                 Giá trị quy đổi theo tỷ giá ngân sách
               </div>
               <div className="font-mono text-2xl font-bold tabular-nums">
                 {formatVnd(metrics.budgetVnd)}
               </div>
-              <div className="text-xs text-slate-400 font-mono">
+              <div className="text-xs text-blue-100/85 font-mono">
                 Tỷ giá ngân sách:{" "}
                 {formatExchangeRate(contract.budgetExchangeRate, "VND")} ₫ /{" "}
                 {contract.currency}
@@ -325,29 +325,29 @@ export default function ContractDetailPage() {
             {contract.actualPaymentRate !== null &&
             metrics.actualVnd !== null &&
             metrics.rateVarianceVnd !== null ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+              <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/70 p-4 space-y-2 dark:border-slate-800 dark:bg-slate-800/50">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-navy-900">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white">
                     Thanh toán thực tế
                   </span>
                   <Badge variant="success">Đã ghi nhận tỷ giá</Badge>
                 </div>
-                <div className="font-mono text-lg font-bold text-navy-900 tabular-nums">
+                <div className="font-mono text-lg font-bold text-slate-900 dark:text-white tabular-nums">
                   {formatVnd(metrics.actualVnd)}
                 </div>
-                <div className="text-xs text-slate-600 font-mono">
+                <div className="text-xs text-slate-600 dark:text-slate-300 font-mono">
                   Tỷ giá thực tế:{" "}
                   {formatExchangeRate(contract.actualPaymentRate, "VND")} ₫ (
                   {formatPercentVi(metrics.rateVariancePercent ?? 0)})
                 </div>
                 <div
                   className={cn(
-                    "text-xs font-mono font-semibold pt-2 border-t border-slate-200",
+                    "text-xs font-mono font-semibold pt-2 border-t border-slate-200 dark:border-slate-700",
                     metrics.rateVarianceVnd > 0
-                      ? "text-rose-700"
+                      ? "text-[#EF4444] dark:text-red-400"
                       : metrics.rateVarianceVnd < 0
-                        ? "text-teal-700"
-                        : "text-slate-600"
+                        ? "text-[#0D9488] dark:text-teal-400"
+                        : "text-slate-600 dark:text-slate-300"
                   )}
                 >
                   Chênh lệch so với ngân sách:{" "}
@@ -356,8 +356,8 @@ export default function ContractDetailPage() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4 text-xs text-slate-600 space-y-2">
-                <div className="font-semibold text-navy-900">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-4 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300 space-y-2">
+                <div className="font-semibold text-slate-900 dark:text-white">
                   Chưa ghi nhận tỷ giá thanh toán thực tế
                 </div>
                 <p className="leading-relaxed">
@@ -369,17 +369,17 @@ export default function ContractDetailPage() {
             )}
 
             {liveQuote && liveQuote.rate !== null && (
-              <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 text-xs space-y-1.5">
+              <div className="rounded-xl border border-[#CCFBF1] bg-[#F0FDFA]/60 p-4 text-xs space-y-1.5 dark:border-teal-900/70 dark:bg-teal-950/35">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-teal-950">
+                  <span className="font-semibold text-[#0F766E] dark:text-teal-300">
                     Tham chiếu hiện tại ({contract.currency}/VND)
                   </span>
                   <Badge variant="teal">Frankfurter API v2</Badge>
                 </div>
-                <div className="font-mono text-base font-bold text-navy-900 tabular-nums">
+                <div className="font-mono text-base font-bold text-slate-900 dark:text-white tabular-nums">
                   {formatExchangeRate(liveQuote.rate, "VND")} ₫
                 </div>
-                <div className="text-[11px] text-teal-900/80">
+                <div className="text-[11px] text-[#134E4A] dark:text-teal-200/80">
                   Ngày quan sát:{" "}
                   {formatObservationDateVi(liveQuote.observationDate)} · Tỷ giá
                   tham chiếu thị trường (không phải tỷ giá bán ngân hàng).
@@ -422,9 +422,9 @@ export default function ContractDetailPage() {
           </>
         }
       >
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-slate-700 dark:text-slate-300">
           Bạn có chắc chắn muốn xóa hợp đồng{" "}
-          <strong className="font-mono text-navy-900">
+          <strong className="font-mono text-slate-900 dark:text-white">
             {contract.contractReference}
           </strong>
           ?

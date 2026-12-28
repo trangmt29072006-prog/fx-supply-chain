@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useTheme } from "@/context/ThemeContext";
 import {
   Area,
   AreaChart,
@@ -75,19 +74,21 @@ function FxTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-lg text-xs">
-      <div className="font-semibold text-navy-900 mb-1.5">Ngày {label}</div>
+    <div className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2.5 shadow-lg text-xs dark:border-slate-700 dark:bg-slate-900">
+      <div className="font-semibold text-slate-900 dark:text-white mb-1.5">
+        Ngày {label}
+      </div>
       <div className="space-y-1">
         {payload.map((entry, idx) => (
           <div key={idx} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-1.5 text-slate-500">
+            <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: entry.color }}
               />
               {entry.dataKey === "average" ? averageLabel : seriesLabel}
             </span>
-            <span className="font-mono font-semibold text-navy-900 tabular-nums">
+            <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
               {typeof entry.value === "number"
                 ? formatTooltipRate(entry.value)
                 : entry.value}{" "}
@@ -103,16 +104,21 @@ function FxTooltip({
 export function FxTrendChart({
   data,
   unit = "VND",
-  height = 280,
+  height = 260,
   seriesLabel = "Tỷ giá tham chiếu",
   averageLabel = "Trung bình kỳ",
+  showAverage = false,
+  yAxisOrientation = "right",
 }: {
   data: FxTrendPoint[];
   unit?: string;
   height?: number;
   seriesLabel?: string;
   averageLabel?: string;
+  showAverage?: boolean;
+  yAxisOrientation?: "left" | "right";
 }) {
+  const gradientId = React.useId();
   const values = data.map((d) => d.rate);
   const minVal = values.length > 0 ? Math.min(...values) : 0;
   const maxVal = values.length > 0 ? Math.max(...values) : 1;
@@ -123,45 +129,45 @@ export function FxTrendChart({
   const domainMin = Math.max(0, Number((minVal - padding).toFixed(4)));
   const domainMax = Number((maxVal + padding).toFixed(4));
 
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-  const gridColor = isDark ? "#1E314A" : "#E2E8F0";
-  const tickColor = isDark ? "#94A3B8" : "#64748B";
-  const avgColor = isDark ? "#38BDF8" : "#10243A";
-  const lineColor = isDark ? "#2DD4BF" : "#0D9488";
-
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <AreaChart
           data={data}
-          margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
+          margin={{
+            top: 10,
+            right: yAxisOrientation === "right" ? 4 : 12,
+            left: yAxisOrientation === "left" ? 4 : 8,
+            bottom: 0,
+          }}
         >
           <defs>
-            <linearGradient id="fxTealGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#0D9488" stopOpacity={0.22} />
-              <stop offset="95%" stopColor="#0D9488" stopOpacity={0.01} />
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#2563EB" stopOpacity={0.2} />
+              <stop offset="95%" stopColor="#2563EB" stopOpacity={0.01} />
             </linearGradient>
           </defs>
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke={gridColor}
+            stroke="#94A3B8"
+            strokeOpacity={0.22}
           />
           <XAxis
             dataKey="date"
             axisLine={false}
             tickLine={false}
-            minTickGap={22}
-            tick={{ fontSize: 11, fill: tickColor }}
+            minTickGap={26}
+            tick={{ fontSize: 11, fill: "#64748B" }}
             dy={6}
           />
           <YAxis
+            orientation={yAxisOrientation}
             domain={[domainMin, domainMax]}
             axisLine={false}
             tickLine={false}
-            width={66}
-            tick={{ fontSize: 11, fill: tickColor }}
+            width={62}
+            tick={{ fontSize: 11, fill: "#64748B" }}
             tickFormatter={(v: number) => formatAxisRate(v)}
           />
           <Tooltip
@@ -176,21 +182,21 @@ export function FxTrendChart({
           <Area
             type="monotone"
             dataKey="rate"
-            stroke={lineColor}
-            strokeWidth={2.25}
-            fill="url(#fxTealGradient)"
+            stroke="#2563EB"
+            strokeWidth={2.4}
+            fill={`url(#${gradientId})`}
             activeDot={{
               r: 5,
-              fill: avgColor,
+              fill: "#2563EB",
               stroke: "#ffffff",
               strokeWidth: 2,
             }}
           />
-          {data.some((d) => typeof d.average === "number") && (
+          {showAverage && data.some((d) => typeof d.average === "number") && (
             <Area
               type="monotone"
               dataKey="average"
-              stroke={avgColor}
+              stroke="#0D9488"
               strokeWidth={1.5}
               strokeDasharray="4 4"
               fill="none"

@@ -10,68 +10,66 @@ export interface NavItem {
     | "advisor"
     | "contracts"
     | "knowledge";
-  group: "overview" | "planning" | "operations";
+  group: "main" | "support";
   description: string;
 }
 
 export const NAV_GROUPS: Record<NavItem["group"], string> = {
-  overview: "Giám sát thị trường",
-  planning: "Phân tích & Phòng vệ",
-  operations: "Hợp đồng & Tri thức",
+  main: "QUẢN TRỊ",
+  support: "HỖ TRỢ & TRI THỨC",
 };
 
 /**
- * Danh sách điều hướng trung tâm của nền tảng FX Supply Chain.
- * Chỉnh sửa tại đây sẽ đồng bộ cả thanh bên (Sidebar) và điều hướng nhanh.
+ * Danh sách điều hướng tiếng Việt ngắn gọn, trực quan cho người dùng mới.
  */
 export const NAV_ITEMS: NavItem[] = [
   {
     label: "Tổng quan",
     href: "/dashboard",
     icon: "dashboard",
-    group: "overview",
-    description: "Bảng điều khiển chỉ số tỷ giá, hợp đồng và lịch thanh toán",
+    group: "main",
+    description: "Quy trình 3 bước, tỷ giá hôm nay và các hợp đồng cần xử lý ngay",
   },
   {
-    label: "Tỷ giá ngoại tệ",
+    label: "Tỷ giá",
     href: "/exchange-rates",
     icon: "exchange-rates",
-    group: "overview",
-    description: "Theo dõi diễn biến và so sánh tỷ giá ngoại tệ tham chiếu",
+    group: "main",
+    description: "Theo dõi tỷ giá tham chiếu trực tiếp và quy đổi ngoại tệ",
   },
   {
-    label: "Chi phí nhập khẩu",
+    label: "Tính giá nhập",
     href: "/import-cost",
     icon: "import-cost",
-    group: "planning",
-    description: "Cấu trúc biểu mẫu ước tính tổng chi phí lô hàng nhập khẩu",
+    group: "main",
+    description: "Ước tính tổng giá vốn hàng nhập khẩu, đơn giá và so sánh ngân sách",
   },
   {
-    label: "Mô phỏng rủi ro FX",
+    label: "Mô phỏng rủi ro",
     href: "/risk-simulator",
     icon: "risk-simulator",
-    group: "planning",
-    description: "Kịch bản độ nhạy tỷ giá đối với dòng tiền thanh toán",
+    group: "main",
+    description: "Kiểm tra kịch bản tỷ giá tăng/giảm tác động lên số tiền thanh toán",
   },
   {
-    label: "Trợ lý tư vấn FX",
+    label: "Tư vấn phòng vệ",
     href: "/advisor",
     icon: "advisor",
-    group: "planning",
-    description: "Tổng hợp gợi ý phòng vệ tỷ giá và kế hoạch thanh toán",
+    group: "main",
+    description: "Gợi ý hành động theo quy tắc minh bạch cho nhập khẩu và xuất khẩu",
   },
   {
-    label: "Hợp đồng & Thanh toán",
+    label: "Hợp đồng",
     href: "/contracts",
     icon: "contracts",
-    group: "operations",
-    description: "Quản lý danh mục hợp đồng mua hàng và hạn thanh toán ngoại tệ",
+    group: "main",
+    description: "Quản lý danh mục đơn hàng, lịch thanh toán và xuất báo cáo CSV",
   },
   {
-    label: "Thư viện tri thức",
+    label: "Kiến thức",
     href: "/knowledge",
     icon: "knowledge",
-    group: "operations",
-    description: "Hướng dẫn quản trị rủi ro ngoại hối cho doanh nghiệp XNK",
+    group: "support",
+    description: "Tài liệu hướng dẫn dễ hiểu về quản trị tỷ giá và thanh toán quốc tế",
   },
 ];
