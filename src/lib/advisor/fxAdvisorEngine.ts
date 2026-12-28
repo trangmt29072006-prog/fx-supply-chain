@@ -67,6 +67,8 @@ export interface FxAdvisorRecommendation {
   priority: AdvisorPriority;
   title: string;
   summary: string;
+  impactBadgeText: string;
+  impactTone: "danger" | "warning" | "teal" | "neutral";
   triggerCondition: string;
   financialReasoning: string;
   supportingCalculation: string;
@@ -152,6 +154,23 @@ function formatCompactMoneyVi(vnd: number): string {
     })} triệu ₫`;
   }
   return formatVnd(vnd);
+}
+
+function formatShortBadgeMoneyVi(vnd: number): string {
+  const abs = Math.abs(vnd);
+  if (abs >= 1_000_000_000) {
+    return `${(abs / 1_000_000_000).toLocaleString("vi-VN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} tỷ ₫`;
+  }
+  if (abs >= 1_000_000) {
+    return `${(abs / 1_000_000).toLocaleString("vi-VN", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })}tr ₫`;
+  }
+  return formatVnd(abs);
 }
 
 function formatCompactRangeVi(minVnd: number, maxVnd: number): string {
@@ -313,6 +332,8 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
   const formattedAsOfDate = formatDateVi(asOfDate);
   const onePercentDelta = roundVnd(baselineVnd * 0.01);
   const compactRange = formatCompactRangeVi(moderateDeltaAbs, severeDeltaAbs);
+  const shortSevere = formatShortBadgeMoneyVi(severeDeltaAbs);
+  const shortOnePct = formatShortBadgeMoneyVi(onePercentDelta);
   const isImport = input.tradeType === "import";
 
   const scenarioComparisonRows: AdvisorCalculationRow[] = [
@@ -353,6 +374,10 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
     summary: isUrgentWindow
       ? `Khoản ${isImport ? "thanh toán" : "phải thu"} đã cận ngày đến hạn, cần kiểm tra giá ngân hàng mỗi ngày để tránh bất ngờ.`
       : `Giúp phát hiện sớm nếu ${currency}/VND ${isImport ? "tăng" : "giảm"} vượt kế hoạch trong ${daysUntilPayment} ngày chờ ${isImport ? "thanh toán" : "thu tiền"}.`,
+    impactBadgeText: isUrgentWindow
+      ? `Cận hạn · ±${shortOnePct}/1%`
+      : `Mỗi 1% ≈ ${shortOnePct}`,
+    impactTone: isUrgentWindow ? "danger" : "warning",
     triggerCondition: isUrgentWindow
       ? `Còn ${daysUntilPayment} ngày đến hạn thanh toán (${formattedPaymentDate}) cho khoản thanh toán ngoại tệ chưa khóa tỷ giá trị giá ${formatVnd(baselineVnd)}.`
       : `Khoản ${isImport ? "thanh toán" : "phải thu"} ngoại tệ chưa khóa tỷ giá bằng ${currency} có quy mô ${formatVnd(baselineVnd)}, thời hạn còn ${daysUntilPayment} ngày (tính từ ${formattedAsOfDate}).`,
@@ -391,6 +416,10 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
     summary: isImport
       ? `Để không bị thiếu hụt tiền mặt nếu ${currency}/VND tăng thêm 2%–5% vào đúng ngày thanh toán.`
       : `Để đảm bảo vẫn đủ tiền VND chi trả chi phí nội địa nếu ${currency}/VND giảm 2%–5% khi nhận tiền.`,
+    impactBadgeText: isImport
+      ? `Rủi ro +${shortSevere}`
+      : `Hụt thu -${shortSevere}`,
+    impactTone: "danger",
     triggerCondition: `Kịch bản thử nghiệm ${formatPercentVi(moderateShock, { decimals: 0 })} làm chênh lệch ${formatVnd(moderateDeltaAbs)}, còn kịch bản ${formatPercentVi(severeShock, { decimals: 0 })} làm chênh lệch ${formatVnd(severeDeltaAbs)}.`,
     financialReasoning: isImport
       ? `Nếu tỷ giá tăng vào ngày trả nợ mà chưa chuẩn bị sẵn tiền dự phòng, doanh nghiệp dễ bị căng thẳng dòng tiền hoặc phải vay bổ sung ngắn hạn.`
@@ -412,6 +441,8 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
     summary: isMediumOrLongWindow
       ? `Giúp chốt trước số tiền VND cần ${isImport ? "trả" : "thu"} cho khoản ${formatCompactMoneyVi(baselineVnd)}, tránh rủi ro biến động tới ${formatCompactMoneyVi(severeDeltaAbs)}.`
       : `Kỳ hạn còn ngắn (${daysUntilPayment} ngày); nên kiểm tra sớm báo giá giao ngay và phí giao dịch từ ngân hàng.`,
+    impactBadgeText: `Bảo vệ tới ${shortSevere}`,
+    impactTone: "teal",
     triggerCondition: isMediumOrLongWindow
       ? `Kỳ hạn thanh toán còn ${daysUntilPayment} ngày (từ 15 ngày trở lên) cho khoản ngoại tệ chưa khóa tỷ giá trị giá ${formatVnd(baselineVnd)}.`
       : `Kỳ hạn thanh toán dưới 15 ngày (còn ${daysUntilPayment} ngày), cần sớm chốt phương án mua bán với ngân hàng.`,
@@ -435,6 +466,8 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
     summary: isImport
       ? `Giảm một nửa rủi ro phải mua toàn bộ ${formattedForeign} đúng vào ngày tỷ giá biến động mạnh.`
       : `Tận dụng nguồn ${currency} thu về để trả thẳng các khoản chi cùng đồng tiền, giảm chi phí đổi qua lại VND.`,
+    impactBadgeText: isImport ? "Giảm 50% mỗi đợt" : "Giảm phí quy đổi",
+    impactTone: "neutral",
     triggerCondition: `Toàn bộ ${formattedForeign} đang dồn vào một ngày thanh toán duy nhất (${formattedPaymentDate}).`,
     financialReasoning: `Dồn toàn bộ khoản tiền vào một ngày duy nhất khiến chi phí phụ thuộc hoàn toàn vào tỷ giá phiên hôm đó. Chia nhỏ thành nhiều đợt hoặc đối trừ cùng đồng tiền giúp dàn đều rủi ro.`,
     supportingCalculation: `Chia 2 đợt bằng nhau: mỗi đợt ${formatCurrencyAmount(input.contractValue / 2, currency)} ≈ ${formatVnd(roundVnd(baselineVnd / 2))} ở tỷ giá hiện tại.`,
@@ -469,6 +502,10 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
     summary: isImport
       ? `Đảm bảo giá bán nội địa vẫn còn đủ biên lãi nếu tỷ giá ${currency}/VND tăng 2%–5% trước khi thanh toán.`
       : `Đảm bảo đơn hàng xuất khẩu vẫn có lãi sau khi trừ chi phí sản xuất nội địa nếu tỷ giá giảm 2%–5%.`,
+    impactBadgeText: isImport
+      ? `Tác động +${shortSevere}`
+      : `Tác động -${shortSevere}`,
+    impactTone: severeDeltaAbs >= 100_000_000 ? "danger" : "warning",
     triggerCondition: `Áp dụng cho hợp đồng ${isImport ? "nhập khẩu" : "xuất khẩu"} quy mô ${formatVnd(baselineVnd)} để rà soát ngưỡng chịu đựng của kế hoạch tài chính.`,
     financialReasoning: isImport
       ? `Giá vốn hàng nhập chiếm tỷ trọng lớn trong tổng chi phí. Nếu tỷ giá tăng vượt phần dự phòng mà chưa kịp điều chỉnh giá bán, biên lãi gộp sẽ bị co lại trực tiếp.`
