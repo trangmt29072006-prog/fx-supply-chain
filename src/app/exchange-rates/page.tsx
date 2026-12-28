@@ -112,20 +112,20 @@ function spreadBadgeProps(item: VcbRateItem): {
 
   if (item.spreadLevel === "low") {
     return {
-      label: `${pctStr} (Thấp)`,
+      label: `${pctStr} · Thấp`,
       className:
         "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70",
     };
   }
   if (item.spreadLevel === "medium") {
     return {
-      label: `${pctStr} (Trung bình)`,
+      label: `${pctStr} · TB`,
       className:
         "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70",
     };
   }
   return {
-    label: `${pctStr} (Cao)`,
+    label: `${pctStr} · Cao`,
     className:
       "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA] dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/70",
   };
@@ -352,20 +352,19 @@ export default function ExchangeRatesPage() {
       {/* BỐ CỤC 2 CỘT CHÍNH: Trái Bảng Vietcombank Live · Phải Biểu đồ 30 ngày & Nhận định */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
         {/* CỘT TRÁI (7/12): Bảng tỷ giá Vietcombank hôm nay */}
-        <Card className="xl:col-span-7 p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <Card className="xl:col-span-7 p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                 Bảng tỷ giá Vietcombank hôm nay
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Tỷ giá chuyển khoản &amp; bán ra doanh nghiệp (Nguồn thật{" "}
-                <code className="font-mono">/api/fx/vcb</code>) · Đơn vị: VND
+                Nguồn: Vietcombank (cập nhật tự động) · Đơn vị: VND
               </p>
             </div>
 
             {vcbHook.data && (
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1 text-xs font-mono text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1 text-xs tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 <span>{vcbHook.data.updatedAtDisplayVi}</span>
               </div>
             )}
@@ -375,19 +374,23 @@ export default function ExchangeRatesPage() {
             <LoadingState variant="table" />
           ) : vcbHook.error ? (
             <ErrorState
-              title="Không thể tải bảng tỷ giá trực tiếp từ Vietcombank XML"
+              title="Không thể tải bảng tỷ giá trực tiếp từ Vietcombank"
               description={vcbHook.error}
               onRetry={vcbHook.refresh}
             />
           ) : (
-            <div className="overflow-x-auto -mx-2 px-2">
+            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    <th className="py-2.5 pr-3">Ngoại tệ</th>
-                    <th className="py-2.5 px-3 text-right">Mua chuyển khoản</th>
-                    <th className="py-2.5 px-3 text-right">Giá bán ra</th>
-                    <th className="py-2.5 pl-3 text-right">
+                  <tr className="border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-300">
+                    <th className="py-2.5 pr-2">Ngoại tệ</th>
+                    <th className="py-2.5 px-2 text-right whitespace-nowrap">
+                      Mua CK
+                    </th>
+                    <th className="py-2.5 px-2 text-right whitespace-nowrap">
+                      Giá bán ra
+                    </th>
+                    <th className="py-2.5 pl-2 text-right whitespace-nowrap">
                       Chênh lệch (Spread)
                     </th>
                   </tr>
@@ -410,26 +413,26 @@ export default function ExchangeRatesPage() {
                         )}
                       >
                         {/* Ngoại tệ */}
-                        <td className="py-3.5 pr-3">
-                          <div className="flex items-center gap-3">
+                        <td className="py-3 pr-2">
+                          <div className="flex items-center gap-2">
                             <span
                               className={cn(
-                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border font-mono text-xs font-bold",
+                                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[10px] font-bold",
                                 meta.badgeBg
                               )}
                             >
                               {meta.shortFlag}
                             </span>
-                            <div>
+                            <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">
+                                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                   {item.code}
                                 </span>
                                 {isSelected && (
                                   <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
                                 )}
                               </div>
-                              <div className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                 {meta.nameVi}
                               </div>
                             </div>
@@ -437,8 +440,8 @@ export default function ExchangeRatesPage() {
                         </td>
 
                         {/* Mua chuyển khoản */}
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                          <span className="font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                        <td className="py-3 px-2 text-right whitespace-nowrap">
+                          <span className="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 tabular-nums">
                             {item.buyTransfer !== null
                               ? `${formatExchangeRate(item.buyTransfer, "VND")} ₫`
                               : "—"}
@@ -446,29 +449,29 @@ export default function ExchangeRatesPage() {
                         </td>
 
                         {/* Giá bán ra (Doanh nghiệp trả) — Làm nổi bật */}
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                          <div className="font-mono text-sm sm:text-base font-bold text-[#2563EB] dark:text-blue-400 tabular-nums">
+                        <td className="py-3 px-2 text-right whitespace-nowrap">
+                          <div className="text-xs sm:text-sm font-bold text-[#2563EB] dark:text-blue-400 tabular-nums">
                             {item.sell !== null
                               ? `${formatExchangeRate(item.sell, "VND")} ₫`
                               : "—"}
                           </div>
-                          <div className="text-[11px] font-medium text-[#2563EB]/80 dark:text-blue-400/80">
+                          <div className="text-[10px] font-medium text-[#2563EB]/80 dark:text-blue-400/80">
                             Doanh nghiệp trả
                           </div>
                         </td>
 
                         {/* Chênh lệch (Spread) */}
-                        <td className="py-3.5 pl-3 text-right whitespace-nowrap">
+                        <td className="py-3 pl-2 text-right whitespace-nowrap">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums",
+                              "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums",
                               spreadBadge.className
                             )}
                           >
                             {spreadBadge.label}
                           </span>
                           {item.spreadVnd !== null && (
-                            <div className="mt-1 font-mono text-[10px] text-slate-400 dark:text-slate-500 tabular-nums">
+                            <div className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-400 tabular-nums">
                               +{formatExchangeRate(item.spreadVnd, "VND")} ₫
                             </div>
                           )}

@@ -290,15 +290,31 @@ function ImportCostContent() {
         : roundVnd(parseNumericField(insuranceCost, true))
       : null;
 
-  // Thanh tỷ trọng 4 màu giống ảnh 2: Giá hàng, Vận chuyển, Thuế NK, Bảo hiểm & Phí khác
+  // Thanh tỷ trọng 4 màu: làm tròn theo phương pháp phần dư lớn nhất để tổng luôn đúng 100,0%
   const fourPartSummary = React.useMemo(() => {
     if (!calcResult.ok || calcResult.totalLandedCostVnd <= 0) return null;
     const total = calcResult.totalLandedCostVnd;
     const insuranceAndOther =
       calcResult.insuranceCostVnd + calcResult.otherCostsVnd;
 
-    const pct = (part: number) =>
-      Number(((part / total) * 100).toFixed(1));
+    const rawAmounts = [
+      calcResult.productValueVnd,
+      calcResult.shippingCostVnd,
+      calcResult.importTaxVnd,
+      insuranceAndOther,
+    ];
+
+    const exactTenths = rawAmounts.map((part) => (part / total) * 1000);
+    const floored = exactTenths.map((v) => Math.floor(v));
+    let remainder = 1000 - floored.reduce((acc, v) => acc + v, 0);
+    const order = exactTenths
+      .map((v, idx) => ({ idx, frac: v - floored[idx] }))
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < order.length && remainder > 0; i++) {
+      floored[order[i].idx] += 1;
+      remainder -= 1;
+    }
+    const shares = floored.map((v) => Number((v / 10).toFixed(1)));
 
     return [
       {
@@ -306,7 +322,7 @@ function ImportCostContent() {
         label: "Giá hàng (FOB)",
         shortLabel: "Giá hàng",
         amountVnd: calcResult.productValueVnd,
-        share: pct(calcResult.productValueVnd),
+        share: shares[0],
         color: "#2563EB",
         dotClass: "bg-[#2563EB]",
       },
@@ -315,7 +331,7 @@ function ImportCostContent() {
         label: "Cước vận chuyển",
         shortLabel: "Vận chuyển",
         amountVnd: calcResult.shippingCostVnd,
-        share: pct(calcResult.shippingCostVnd),
+        share: shares[1],
         color: "#0D9488",
         dotClass: "bg-[#0D9488]",
       },
@@ -327,7 +343,7 @@ function ImportCostContent() {
             : "Thuế nhập khẩu",
         shortLabel: "Thuế NK",
         amountVnd: calcResult.importTaxVnd,
-        share: pct(calcResult.importTaxVnd),
+        share: shares[2],
         color: "#4F46E5",
         dotClass: "bg-indigo-600",
       },
@@ -336,7 +352,7 @@ function ImportCostContent() {
         label: "Bảo hiểm & Phí khác",
         shortLabel: "Khác",
         amountVnd: insuranceAndOther,
-        share: pct(insuranceAndOther),
+        share: shares[3],
         color: "#F59E0B",
         dotClass: "bg-amber-500",
       },
@@ -435,7 +451,7 @@ function ImportCostContent() {
                 <Input
                   value={hsSearch}
                   onChange={(e) => setHsSearch(e.target.value)}
-                  placeholder="Tra nhanh mã HS (VD: 3901, thép...)"
+                  placeholder="Tìm mã HS..."
                   className="pl-9"
                   aria-label="Tra cứu mã HS"
                 />
@@ -675,10 +691,10 @@ function ImportCostContent() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-start">
               <div>
-                <Label htmlFor="ic-shipping">
-                  Cước vận chuyển quốc tế (Ocean Freight)
+                <Label htmlFor="ic-shipping" className="whitespace-nowrap">
+                  Cước vận chuyển quốc tế
                 </Label>
                 <div className="flex items-center gap-1.5">
                   <div className="relative flex-1">
@@ -717,7 +733,9 @@ function ImportCostContent() {
               </div>
 
               <div>
-                <Label htmlFor="ic-insurance">Bảo hiểm hàng hải</Label>
+                <Label htmlFor="ic-insurance" className="whitespace-nowrap">
+                  Bảo hiểm hàng hải
+                </Label>
                 <div className="flex items-center gap-1.5">
                   <div className="relative flex-1">
                     <Shield className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

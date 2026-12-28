@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useTheme } from "@/context/ThemeContext";
 
 export interface FxTrendPoint {
   date: string;
@@ -119,6 +120,8 @@ export function FxTrendChart({
   yAxisOrientation?: "left" | "right";
 }) {
   const gradientId = React.useId();
+  const { theme } = useTheme();
+  const axisTickColor = theme === "dark" ? "#CBD5E1" : "#64748B";
   const values = data.map((d) => d.rate);
   const minVal = values.length > 0 ? Math.min(...values) : 0;
   const maxVal = values.length > 0 ? Math.max(...values) : 1;
@@ -158,7 +161,7 @@ export function FxTrendChart({
             axisLine={false}
             tickLine={false}
             minTickGap={26}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: axisTickColor }}
             dy={6}
           />
           <YAxis
@@ -167,7 +170,7 @@ export function FxTrendChart({
             axisLine={false}
             tickLine={false}
             width={62}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: axisTickColor }}
             tickFormatter={(v: number) => formatAxisRate(v)}
           />
           <Tooltip

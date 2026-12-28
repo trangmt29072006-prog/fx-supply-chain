@@ -124,6 +124,12 @@ function getTodayIsoUtc(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function formatDateVi(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
 function findScenarioByShock(
   scenarios: RiskScenarioOutcome[],
   targetShock: number
@@ -303,6 +309,8 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
 
   const formattedForeign = formatCurrencyAmount(input.contractValue, currency);
   const formattedRate = formatExchangeRate(input.currentReferenceRate, "VND");
+  const formattedPaymentDate = formatDateVi(input.paymentDate);
+  const formattedAsOfDate = formatDateVi(asOfDate);
   const onePercentDelta = roundVnd(baselineVnd * 0.01);
   const compactRange = formatCompactRangeVi(moderateDeltaAbs, severeDeltaAbs);
   const isImport = input.tradeType === "import";
@@ -346,8 +354,8 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
       ? `Khoản ${isImport ? "thanh toán" : "phải thu"} đã cận ngày đến hạn, cần kiểm tra giá ngân hàng mỗi ngày để tránh bất ngờ.`
       : `Giúp phát hiện sớm nếu ${currency}/VND ${isImport ? "tăng" : "giảm"} vượt kế hoạch trong ${daysUntilPayment} ngày chờ ${isImport ? "thanh toán" : "thu tiền"}.`,
     triggerCondition: isUrgentWindow
-      ? `Còn ${daysUntilPayment} ngày đến hạn thanh toán (${input.paymentDate}) cho khoản thanh toán ngoại tệ chưa khóa tỷ giá trị giá ${formatVnd(baselineVnd)}.`
-      : `Khoản ${isImport ? "thanh toán" : "phải thu"} ngoại tệ chưa khóa tỷ giá bằng ${currency} có quy mô ${formatVnd(baselineVnd)}, thời hạn còn ${daysUntilPayment} ngày (tính từ ${asOfDate}).`,
+      ? `Còn ${daysUntilPayment} ngày đến hạn thanh toán (${formattedPaymentDate}) cho khoản thanh toán ngoại tệ chưa khóa tỷ giá trị giá ${formatVnd(baselineVnd)}.`
+      : `Khoản ${isImport ? "thanh toán" : "phải thu"} ngoại tệ chưa khóa tỷ giá bằng ${currency} có quy mô ${formatVnd(baselineVnd)}, thời hạn còn ${daysUntilPayment} ngày (tính từ ${formattedAsOfDate}).`,
     financialReasoning: isImport
       ? `Mỗi khi ${currency}/VND tăng 1%, doanh nghiệp phải trả thêm khoảng ${formatVnd(onePercentDelta)} để mua đủ ${formattedForeign}.`
       : `Mỗi khi ${currency}/VND giảm 1%, khoản thu quy đổi về VND sẽ giảm khoảng ${formatVnd(onePercentDelta)}.`,
@@ -427,7 +435,7 @@ export function evaluateFxAdvisor(input: FxAdvisorInput): FxAdvisorResult {
     summary: isImport
       ? `Giảm một nửa rủi ro phải mua toàn bộ ${formattedForeign} đúng vào ngày tỷ giá biến động mạnh.`
       : `Tận dụng nguồn ${currency} thu về để trả thẳng các khoản chi cùng đồng tiền, giảm chi phí đổi qua lại VND.`,
-    triggerCondition: `Toàn bộ ${formattedForeign} đang dồn vào một ngày thanh toán duy nhất (${input.paymentDate}).`,
+    triggerCondition: `Toàn bộ ${formattedForeign} đang dồn vào một ngày thanh toán duy nhất (${formattedPaymentDate}).`,
     financialReasoning: `Dồn toàn bộ khoản tiền vào một ngày duy nhất khiến chi phí phụ thuộc hoàn toàn vào tỷ giá phiên hôm đó. Chia nhỏ thành nhiều đợt hoặc đối trừ cùng đồng tiền giúp dàn đều rủi ro.`,
     supportingCalculation: `Chia 2 đợt bằng nhau: mỗi đợt ${formatCurrencyAmount(input.contractValue / 2, currency)} ≈ ${formatVnd(roundVnd(baselineVnd / 2))} ở tỷ giá hiện tại.`,
     calculationRows: [

@@ -217,17 +217,19 @@ export function Topbar({
             <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#EF4444] ring-2 ring-white dark:ring-slate-900" />
           </button>
 
-          {/* Nút Tạo hợp đồng: tự động chuyển sang viền mảnh trung tính nếu trang hiện tại đã có CTA chính màu xanh */}
-          <Button
-            variant={hasPagePrimaryCta ? "secondary" : "primary"}
-            size="sm"
-            onClick={onOpenCreateContract}
-            leftIcon={<Plus className="h-4 w-4" />}
-            className="h-9.5 px-3.5 sm:px-4 rounded-xl font-semibold"
-          >
-            <span className="hidden sm:inline">Tạo hợp đồng</span>
-            <span className="sm:hidden">Tạo HĐ</span>
-          </Button>
+          {/* Ẩn nút Tạo hợp đồng trên Topbar khi đang ở /contracts để tránh trùng với nút "+ Thêm hợp đồng mới" */}
+          {pathname !== "/contracts" && (
+            <Button
+              variant={hasPagePrimaryCta ? "secondary" : "primary"}
+              size="sm"
+              onClick={onOpenCreateContract}
+              leftIcon={<Plus className="h-4 w-4" />}
+              className="h-9.5 px-3.5 sm:px-4 rounded-xl font-semibold"
+            >
+              <span className="hidden sm:inline">Tạo hợp đồng</span>
+              <span className="sm:hidden">Tạo HĐ</span>
+            </Button>
+          )}
         </div>
       </header>
 

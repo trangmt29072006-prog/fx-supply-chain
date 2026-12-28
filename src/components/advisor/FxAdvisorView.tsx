@@ -251,7 +251,10 @@ export function FxAdvisorView() {
     queryRate ||
       (activeDemoScenario
         ? String(activeDemoScenario.referenceRateFallback)
-        : "26016")
+        : "25972")
+  );
+  const userEditedRateRef = React.useRef<boolean>(
+    Boolean(queryRate || activeDemoScenario || initialContractId)
   );
 
   // Mặc định toàn bộ chi tiết 5 khuyến nghị đều đóng gọn để đọc nhanh trong 5 giây
@@ -299,11 +302,23 @@ export function FxAdvisorView() {
       : null;
   }, [liveRatesHook.data, currency]);
 
+  // Tự động đồng bộ tỷ giá mặc định với tỷ giá Live Frankfurter ngay khi tải xong (nếu chưa nhập tay / không có query param)
+  React.useEffect(() => {
+    if (
+      !userEditedRateRef.current &&
+      activeLiveQuote &&
+      activeLiveQuote.rate !== null
+    ) {
+      setCurrentReferenceRate(String(activeLiveQuote.rate));
+    }
+  }, [activeLiveQuote]);
+
   const handleLoadFromContract = (contractId: string) => {
     setSelectedContractId(contractId);
     if (!contractId) return;
     const found = contracts.find((c) => c.id === contractId);
     if (!found) return;
+    userEditedRateRef.current = true;
     setTradeType(found.tradeType);
     setCurrency(found.currency);
     setContractValue(String(found.contractAmount));
@@ -323,6 +338,7 @@ export function FxAdvisorView() {
 
   const handleUseLiveRate = () => {
     if (activeLiveQuote && activeLiveQuote.rate !== null) {
+      userEditedRateRef.current = false;
       setCurrentReferenceRate(String(activeLiveQuote.rate));
     }
   };
@@ -544,7 +560,10 @@ export function FxAdvisorView() {
                   type="text"
                   inputMode="decimal"
                   value={currentReferenceRate}
-                  onChange={(e) => setCurrentReferenceRate(e.target.value)}
+                  onChange={(e) => {
+                    userEditedRateRef.current = true;
+                    setCurrentReferenceRate(e.target.value);
+                  }}
                   className="tabular-nums flex-1"
                 />
                 <Button

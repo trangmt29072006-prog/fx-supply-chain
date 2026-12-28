@@ -81,60 +81,8 @@ function formatCompactBillions(vnd: number): string {
 }
 
 /**
- * Biểu đồ cột mini 3 kịch bản (Tốt -2% / Hiện tại 0% / Xấu +5%) hiển thị bên trong mỗi thẻ so sánh giống Ảnh 3.
+ * Định dạng gọn số tiền VND cho thẻ so sánh kịch bản.
  */
-function MiniScenarioBars({
-  activeIndex,
-  activeColorClass,
-  valueLabel,
-}: {
-  activeIndex: 0 | 1 | 2;
-  activeColorClass: string;
-  valueLabel: string;
-}) {
-  const heights = ["h-10", "h-12", "h-15"];
-  const labels = ["-2%", "0%", "+5%"];
-
-  return (
-    <div className="rounded-xl border border-[#E2E8F0]/80 bg-white/80 p-2.5 dark:border-slate-700/80 dark:bg-slate-950/60 w-28 shrink-0">
-      <div className="text-center font-mono text-[10px] font-bold text-slate-700 dark:text-slate-200 mb-1.5 whitespace-nowrap">
-        {valueLabel}
-      </div>
-      <div className="flex items-end justify-center gap-1.5 h-16 px-1">
-        {heights.map((h, idx) => (
-          <div
-            key={labels[idx]}
-            className="flex-1 flex flex-col items-center justify-end h-full"
-          >
-            <div
-              className={cn(
-                "w-full rounded-t-md transition-all",
-                h,
-                idx === activeIndex
-                  ? activeColorClass
-                  : "bg-slate-200 dark:bg-slate-700"
-              )}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1.5 grid grid-cols-3 gap-0.5 text-center font-mono text-[9.5px] text-slate-400">
-        {labels.map((lbl, idx) => (
-          <span
-            key={lbl}
-            className={cn(
-              "whitespace-nowrap",
-              idx === activeIndex &&
-                "font-semibold text-slate-700 dark:text-slate-200"
-            )}
-          >
-            {lbl}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function RiskSimulatorContent() {
   const searchParams = useSearchParams();
@@ -171,7 +119,10 @@ function RiskSimulatorContent() {
     queryRate ||
       (activeDemoScenario
         ? String(activeDemoScenario.referenceRateFallback)
-        : "26016")
+        : "25972")
+  );
+  const userEditedRateRef = React.useRef<boolean>(
+    Boolean(queryRate || activeDemoScenario || contractIdParam)
   );
   // Thanh trượt tương tác từ -5% đến +5% (bước 0.5%)
   const [sliderShock, setSliderShock] = React.useState<number>(
@@ -223,6 +174,17 @@ function RiskSimulatorContent() {
     );
   }, [liveRatesHook.data, contractCurrency]);
 
+  // Tự động đồng bộ tỷ giá mặc định với tỷ giá Live Frankfurter ngay khi tải xong (nếu chưa nhập tay / không có query param)
+  React.useEffect(() => {
+    if (
+      !userEditedRateRef.current &&
+      activeLiveQuote &&
+      activeLiveQuote.rate !== null
+    ) {
+      setBaselineRate(String(activeLiveQuote.rate));
+    }
+  }, [activeLiveQuote]);
+
   const handleCurrencyChange = (nextCurrency: string) => {
     setContractCurrency(nextCurrency);
     const matched = liveRatesHook.data?.quotes.find(
@@ -238,17 +200,19 @@ function RiskSimulatorContent() {
 
   const handleUseLiveRate = () => {
     if (activeLiveQuote && activeLiveQuote.rate !== null) {
+      userEditedRateRef.current = false;
       setBaselineRate(String(activeLiveQuote.rate));
     }
   };
 
   const handleReset = () => {
+    userEditedRateRef.current = false;
     setContractCurrency("USD");
     setForeignAmount("100000");
     const usdLive = liveRatesHook.data?.quotes.find(
       (q) => q.pair === "USD/VND" && q.status === "available" && q.rate !== null
     );
-    setBaselineRate(usdLive?.rate ? String(usdLive.rate) : "26016");
+    setBaselineRate(usdLive?.rate ? String(usdLive.rate) : "25972");
     setSliderShock(3);
     setCustomShockInput("");
   };
@@ -538,7 +502,10 @@ function RiskSimulatorContent() {
                 type="text"
                 inputMode="decimal"
                 value={baselineRate}
-                onChange={(e) => setBaselineRate(e.target.value)}
+                onChange={(e) => {
+                  userEditedRateRef.current = true;
+                  setBaselineRate(e.target.value);
+                }}
                 className="font-mono tabular-nums flex-1"
               />
               <Button
@@ -566,7 +533,7 @@ function RiskSimulatorContent() {
           </FormField>
 
           <FormField
-            label="% Tùy chỉnh (VD: 4.5 hoặc -8)"
+            label="% Tùy chỉnh"
             htmlFor="sim-custom-shock"
             error={fieldError("customShockPercent")}
             className="lg:col-span-3"
@@ -583,7 +550,7 @@ function RiskSimulatorContent() {
                   setSliderShock(parsed);
                 }
               }}
-              placeholder="Hoặc kéo thanh trượt bên dưới"
+              placeholder="VD: +3,5 hoặc -4"
               className="font-mono tabular-nums"
             />
           </FormField>
@@ -765,120 +732,111 @@ function RiskSimulatorContent() {
             </div>
           </Card>
 
-          {/* KHỐI 2 (GIỮA): 3 THẺ SO SÁNH KỊCH BẢN NGANG NHAU THEO ẢNH 3 */}
+          {/* KHỐI 2 (GIỮA): 3 THẺ SO SÁNH KỊCH BẢN GỌN GÀNG, KHÔNG ĐÈ BIỂU ĐỒ */}
           {goodScenario && baseScenario && badScenario && (
             <section
               aria-label="So sánh 3 kịch bản tỷ giá chính"
-              className="grid grid-cols-1 gap-5 lg:grid-cols-3"
+              className="grid grid-cols-1 gap-4 lg:grid-cols-3"
             >
               {/* Kịch bản Tốt (-2%) — Tông xanh lá / teal nhạt */}
-              <Card className="border-[#99F6E4] bg-[#F0FDFA]/70 p-5 dark:border-teal-900/80 dark:bg-teal-950/30">
+              <Card className="border-[#99F6E4] bg-[#F0FDFA]/70 p-5 flex flex-col justify-between gap-3.5 dark:border-teal-900/80 dark:bg-teal-950/30">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Kịch bản Tốt (-2%)
                   </h3>
-                  <Badge variant="teal">Kịch bản Thuận lợi</Badge>
+                  <Badge variant="teal">Thuận lợi</Badge>
                 </div>
 
-                <div className="mt-4 flex items-end justify-between gap-3">
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-1.5 font-mono">
-                      <span className="text-xl xl:text-[22px] font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                        {formatExchangeRate(goodScenario.revisedRate, "VND")} ₫
-                      </span>
-                      <span className="text-xs font-semibold text-[#0D9488] dark:text-teal-400 whitespace-nowrap">
-                        (-2,0%)
-                      </span>
-                    </div>
-
-                    <div className="inline-block rounded-lg bg-[#CCFBF1]/80 px-2.5 py-1 font-mono text-xs font-semibold text-[#0F766E] dark:bg-teal-900/60 dark:text-teal-200 tabular-nums whitespace-nowrap">
-                      {formatVnd(goodScenario.differenceVnd)} chi phí
-                    </div>
-
-                    <div className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
-                      Tổng chi phí: {formatCompactBillions(goodScenario.revisedVnd)}
-                    </div>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <span className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                      {formatExchangeRate(goodScenario.revisedRate, "VND")} ₫
+                    </span>
+                    <span className="text-xs font-semibold text-[#0D9488] dark:text-teal-400 tabular-nums whitespace-nowrap">
+                      (-2,0%)
+                    </span>
                   </div>
 
-                  <MiniScenarioBars
-                    activeIndex={0}
-                    activeColorClass="bg-[#0D9488]"
-                    valueLabel={formatCompactBillions(goodScenario.revisedVnd)}
-                  />
+                  <div>
+                    <span className="inline-block rounded-lg bg-[#CCFBF1]/80 px-2.5 py-1 text-xs font-semibold text-[#0F766E] dark:bg-teal-900/60 dark:text-teal-200 tabular-nums whitespace-nowrap">
+                      {formatVnd(goodScenario.differenceVnd)} chi phí
+                    </span>
+                  </div>
+                </div>
+
+                <div className="border-t border-[#99F6E4]/60 pt-2.5 dark:border-teal-900/60 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                  <span>Tổng thanh toán</span>
+                  <strong className="font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                    {formatCompactBillions(goodScenario.revisedVnd)}
+                  </strong>
                 </div>
               </Card>
 
               {/* Hiện tại (0%) — Nền trắng */}
-              <Card className="p-5">
+              <Card className="p-5 flex flex-col justify-between gap-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Hiện tại (0%)
                   </h3>
-                  <Badge variant="neutral">Mức cơ sở (Baseline)</Badge>
+                  <Badge variant="neutral">Mức cơ sở</Badge>
                 </div>
 
-                <div className="mt-4 flex items-end justify-between gap-3">
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-1.5 font-mono">
-                      <span className="text-xl xl:text-[22px] font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                        {formatExchangeRate(baseScenario.revisedRate, "VND")} ₫
-                      </span>
-                      <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                        (0,0%)
-                      </span>
-                    </div>
-
-                    <div className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap">
-                      0 ₫ (Theo kế hoạch)
-                    </div>
-
-                    <div className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
-                      Tổng chi phí: {formatCompactBillions(baseScenario.revisedVnd)}
-                    </div>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <span className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                      {formatExchangeRate(baseScenario.revisedRate, "VND")} ₫
+                    </span>
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                      (0,0%)
+                    </span>
                   </div>
 
-                  <MiniScenarioBars
-                    activeIndex={1}
-                    activeColorClass="bg-[#2563EB]"
-                    valueLabel={formatCompactBillions(baseScenario.revisedVnd)}
-                  />
+                  <div>
+                    <span className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      0 ₫ (Theo kế hoạch)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-2.5 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                  <span>Tổng thanh toán</span>
+                  <strong className="font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                    {formatCompactBillions(baseScenario.revisedVnd)}
+                  </strong>
                 </div>
               </Card>
 
               {/* Kịch bản Xấu (+5%) — Viền đỏ nhạt */}
-              <Card className="border-[#FECACA] bg-[#FEF2F2]/75 p-5 dark:border-red-900/80 dark:bg-red-950/30">
+              <Card className="border-[#FECACA] bg-[#FEF2F2]/75 p-5 flex flex-col justify-between gap-3.5 dark:border-red-900/80 dark:bg-red-950/30">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Kịch bản Xấu (+5%)
                   </h3>
-                  <Badge variant="danger">Rủi ro Cao</Badge>
+                  <Badge variant="danger">Rủi ro cao</Badge>
                 </div>
 
-                <div className="mt-4 flex items-end justify-between gap-3">
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-1.5 font-mono">
-                      <span className="text-xl xl:text-[22px] font-bold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                        {formatExchangeRate(badScenario.revisedRate, "VND")} ₫
-                      </span>
-                      <span className="text-xs font-semibold text-[#EF4444] dark:text-red-400 whitespace-nowrap">
-                        (+5,0%)
-                      </span>
-                    </div>
-
-                    <div className="inline-block rounded-lg bg-[#FEE2E2] px-2.5 py-1 font-mono text-xs font-semibold text-[#DC2626] dark:bg-red-900/60 dark:text-red-200 tabular-nums whitespace-nowrap">
-                      +{formatVnd(badScenario.differenceVnd)} chi phí
-                    </div>
-
-                    <div className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
-                      Tổng chi phí: {formatCompactBillions(badScenario.revisedVnd)}
-                    </div>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <span className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                      {formatExchangeRate(badScenario.revisedRate, "VND")} ₫
+                    </span>
+                    <span className="text-xs font-semibold text-[#EF4444] dark:text-red-400 tabular-nums whitespace-nowrap">
+                      (+5,0%)
+                    </span>
                   </div>
 
-                  <MiniScenarioBars
-                    activeIndex={2}
-                    activeColorClass="bg-[#EF4444]"
-                    valueLabel={formatCompactBillions(badScenario.revisedVnd)}
-                  />
+                  <div>
+                    <span className="inline-block rounded-lg bg-[#FEE2E2] px-2.5 py-1 text-xs font-semibold text-[#DC2626] dark:bg-red-900/60 dark:text-red-200 tabular-nums whitespace-nowrap">
+                      +{formatVnd(badScenario.differenceVnd)} chi phí
+                    </span>
+                  </div>
+                </div>
+
+                <div className="border-t border-[#FECACA]/70 pt-2.5 dark:border-red-900/60 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                  <span>Tổng thanh toán</span>
+                  <strong className="font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                    {formatCompactBillions(badScenario.revisedVnd)}
+                  </strong>
                 </div>
               </Card>
             </section>

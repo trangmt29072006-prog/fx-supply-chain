@@ -56,6 +56,12 @@ const HERO_STEPS = [
   },
 ] as const;
 
+function formatDateVi(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
 function formatCompactVnd(vnd: number): string {
   if (!Number.isFinite(vnd) || vnd === 0) return "0 ₫";
   if (Math.abs(vnd) >= 1_000_000_000) {
@@ -212,7 +218,7 @@ export function DashboardView() {
   const fxInsightText = React.useMemo(() => {
     const periodPct = usdHistory.data?.periodChangePercent ?? null;
     const contractRefText = topUrgentContract
-      ? `cho đơn hàng ${topUrgentContract.contractReference} (hạn ${topUrgentContract.paymentDueDate})`
+      ? `cho đơn hàng ${topUrgentContract.contractReference} (hạn ${formatDateVi(topUrgentContract.paymentDueDate)})`
       : "cho các đơn hàng nhập khẩu sắp thanh toán";
 
     if (useDemoChartFallback) {
@@ -659,26 +665,26 @@ export function DashboardView() {
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono whitespace-nowrap">
+                        <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-600 dark:text-slate-300">
+                          <span className="font-medium tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-200">
                             {contract.contractReference}
                           </span>
-                          <span>·</span>
-                          <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                          <span className="text-slate-400 dark:text-slate-500">·</span>
+                          <span className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
                             {formatCurrencyAmount(
                               contract.contractAmount,
                               contract.currency
                             )}
                           </span>
-                          <span>·</span>
+                          <span className="text-slate-400 dark:text-slate-500">·</span>
                           <span
                             className={cn(
-                              "font-medium whitespace-nowrap",
+                              "font-medium tabular-nums whitespace-nowrap",
                               isOverdue
                                 ? "text-[#EF4444] dark:text-red-400"
                                 : metrics.daysUntilDue <= 7
-                                  ? "text-amber-700 dark:text-amber-400"
-                                  : "text-slate-500 dark:text-slate-400"
+                                  ? "text-amber-700 dark:text-amber-300"
+                                  : "text-slate-600 dark:text-slate-300"
                             )}
                           >
                             {isOverdue

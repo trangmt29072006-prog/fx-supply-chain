@@ -42,6 +42,12 @@ import { useFxLatestRates } from "@/hooks/useFxRates";
 import { formatObservationDateVi } from "@/lib/fx/client";
 import { cn } from "@/lib/utils";
 
+function formatDateVi(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
 function statusVariant(status: ContractStatus) {
   switch (status) {
     case "hedged":
@@ -211,7 +217,7 @@ export default function ContractDetailPage() {
               :{" "}
             </strong>
             Ngày đáo hạn là{" "}
-            <strong className="font-mono">{contract.paymentDueDate}</strong>. Vui
+            <strong className="tabular-nums">{formatDateVi(contract.paymentDueDate)}</strong>. Vui
             lòng kiểm tra chứng từ, kế hoạch mua ngoại tệ hoặc cập nhật tỷ giá
             thanh toán thực tế sau khi tất toán.
           </div>
@@ -268,8 +274,8 @@ export default function ContractDetailPage() {
 
               <div className="rounded-xl border border-[#E2E8F0] bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
                 <div className="text-xs text-slate-500 dark:text-slate-400">Ngày ký hợp đồng</div>
-                <div className="mt-1 font-mono text-sm font-medium text-slate-800 dark:text-slate-200">
-                  {contract.signingDate}
+                <div className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-200 tabular-nums">
+                  {formatDateVi(contract.signingDate)}
                 </div>
               </div>
 
@@ -277,9 +283,9 @@ export default function ContractDetailPage() {
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   Ngày đến hạn thanh toán
                 </div>
-                <div className="mt-1 flex items-center gap-2 font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                <div className="mt-1 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
                   <CalendarClock className="h-4 w-4 text-[#0D9488]" />
-                  <span>{contract.paymentDueDate}</span>
+                  <span>{formatDateVi(contract.paymentDueDate)}</span>
                 </div>
               </div>
             </div>
