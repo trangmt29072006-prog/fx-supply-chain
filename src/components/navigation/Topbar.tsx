@@ -9,10 +9,13 @@ import {
   CalendarClock,
   Info,
   Menu,
+  Monitor,
+  Moon,
   Play,
   Presentation,
   Search,
   Square,
+  Sun,
 } from "lucide-react";
 import { Badge, DemoBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +23,7 @@ import { Modal } from "@/components/ui/Modal";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { AuthProfileModal } from "@/components/auth/AuthProfileModal";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import {
   disableDemoPresentationMode,
   enableDemoPresentationMode,
@@ -58,6 +62,7 @@ const DEMO_NOTIFICATIONS = [
 export function Topbar({ onOpenMobileMenu }: TopbarProps) {
   const router = useRouter();
   const { user, profile } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
   const [presentationModalOpen, setPresentationModalOpen] =
     React.useState(false);
   const [authModalOpen, setAuthModalOpen] = React.useState(false);
@@ -68,7 +73,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
 
   const displayName = user
     ? profile?.fullName?.trim() || user.email?.split("@")[0] || "Người dùng"
-    : "Nguyễn Minh Khôi";
+    : "Thu Trang";
   const displayCompany = user
     ? profile?.companyName?.trim() || "Tài khoản Supabase"
     : "Chế độ DEMO · Đăng nhập";
@@ -188,6 +193,42 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
             )}
           </button>
 
+          {/* Nút chuyển đổi Light / Dark Mode dạng pill 2 biểu tượng */}
+          <div
+            className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100/80 p-0.5"
+            role="group"
+            aria-label="Chuyển đổi giao diện Sáng / Tối"
+          >
+            <button
+              type="button"
+              onClick={() => setTheme("light")}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-all cursor-pointer ${
+                resolvedTheme === "light"
+                  ? "bg-white text-amber-500 shadow-xs"
+                  : "text-slate-400 hover:text-slate-600"
+              }`}
+              title="Chế độ Sáng (Light Mode)"
+              aria-label="Bật chế độ Sáng"
+              aria-pressed={resolvedTheme === "light"}
+            >
+              <Sun className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme("dark")}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-all cursor-pointer ${
+                resolvedTheme === "dark"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-400 hover:text-slate-700"
+              }`}
+              title="Chế độ Tối (Dark Mode)"
+              aria-label="Bật chế độ Tối"
+              aria-pressed={resolvedTheme === "dark"}
+            >
+              <Moon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setNotifModalOpen(true)}
@@ -195,7 +236,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
             aria-label="Xem thông báo minh họa"
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-teal-600 ring-2 ring-white" />
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
           </button>
 
           <div className="hidden md:block h-6 w-px bg-slate-200" />
@@ -210,7 +251,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
                 : "Đăng nhập hoặc đăng ký tài khoản Supabase"
             }
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy-900 text-xs font-semibold text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white shadow-xs">
               {initials}
             </div>
             <div className="hidden md:block leading-tight">

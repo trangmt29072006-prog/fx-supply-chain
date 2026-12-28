@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -92,7 +92,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="text-slate-500">
               Tỷ giá tham chiếu:{" "}
               <strong className="text-teal-700">Frankfurter API v2</strong> ·
-              Tỷ giá NH thương mại & nhật ký:{" "}
+              Vietcombank XML:{" "}
+              <strong className="text-teal-700">Trực tiếp</strong> ·
+              Nhật ký & 6T:{" "}
               <strong className="text-amber-700">DEMO</strong>
             </span>
           </div>

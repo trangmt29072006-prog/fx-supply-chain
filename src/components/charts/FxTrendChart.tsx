@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTheme } from "@/context/ThemeContext";
 import {
   Area,
   AreaChart,
@@ -122,6 +123,13 @@ export function FxTrendChart({
   const domainMin = Math.max(0, Number((minVal - padding).toFixed(4)));
   const domainMax = Number((maxVal + padding).toFixed(4));
 
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const gridColor = isDark ? "#1E314A" : "#E2E8F0";
+  const tickColor = isDark ? "#94A3B8" : "#64748B";
+  const avgColor = isDark ? "#38BDF8" : "#10243A";
+  const lineColor = isDark ? "#2DD4BF" : "#0D9488";
+
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -138,14 +146,14 @@ export function FxTrendChart({
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke="#E2E8F0"
+            stroke={gridColor}
           />
           <XAxis
             dataKey="date"
             axisLine={false}
             tickLine={false}
             minTickGap={22}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: tickColor }}
             dy={6}
           />
           <YAxis
@@ -153,7 +161,7 @@ export function FxTrendChart({
             axisLine={false}
             tickLine={false}
             width={66}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: tickColor }}
             tickFormatter={(v: number) => formatAxisRate(v)}
           />
           <Tooltip
@@ -168,12 +176,12 @@ export function FxTrendChart({
           <Area
             type="monotone"
             dataKey="rate"
-            stroke="#0D9488"
+            stroke={lineColor}
             strokeWidth={2.25}
             fill="url(#fxTealGradient)"
             activeDot={{
               r: 5,
-              fill: "#10243A",
+              fill: avgColor,
               stroke: "#ffffff",
               strokeWidth: 2,
             }}
@@ -182,7 +190,7 @@ export function FxTrendChart({
             <Area
               type="monotone"
               dataKey="average"
-              stroke="#10243A"
+              stroke={avgColor}
               strokeWidth={1.5}
               strokeDasharray="4 4"
               fill="none"

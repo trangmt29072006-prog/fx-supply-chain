@@ -1,42 +1,74 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
-  /* Hệ màu tài chính doanh nghiệp FX Supply Chain (Editorial Treasury Desk) */
-  --color-navy-950: #07111d;
-  --color-navy-900: #0d1f33;
-  --color-navy-800: #16304c;
-  --color-navy-700: #21456b;
-  --color-navy-200: #c8d6e5;
-  --color-navy-100: #e7eef6;
-  --color-navy-50: #f3f6fa;
+  /* Hệ màu Modern Enterprise Fintech (Light & Dark synchronized) */
+  --color-navy-950: #070d19;
+  --color-navy-900: #0f172a;
+  --color-navy-800: #1e293b;
+  --color-navy-700: #334155;
+  --color-navy-200: #cbd5e1;
+  --color-navy-100: #e2e8f0;
+  --color-navy-50: #f1f5f9;
 
-  --color-teal-700: #0f6b63;
-  --color-teal-600: #0d857b;
-  --color-teal-500: #14a396;
-  --color-teal-200: #9debe2;
-  --color-teal-100: #d1f7f1;
-  --color-teal-50: #effcf9;
+  --color-brand-700: #1d4ed8;
+  --color-brand-600: #2563eb;
+  --color-brand-500: #3b82f6;
+  --color-brand-100: #dbeafe;
+  --color-brand-50: #eff6ff;
 
-  /* Kiểu chữ tối ưu cho tiếng Việt và bảng số tài chính */
+  --color-teal-700: #0f766e;
+  --color-teal-600: #0d9488;
+  --color-teal-500: #14b8a6;
+  --color-teal-200: #99f6e4;
+  --color-teal-100: #ccfbf1;
+  --color-teal-50: #f0fdfa;
+
   --font-sans: var(--font-be-vietnam), "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
+  :root {
+    --bg-canvas: #f5f7fb;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border-subtle: #e6ebf2;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+  }
+
+  .dark {
+    --bg-canvas: #0b1120;
+    --bg-surface: #111a2e;
+    --bg-subtle: #162238;
+    --border-subtle: #1e2d47;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+  }
+
   html {
     color-scheme: light;
   }
 
+  html.dark {
+    color-scheme: dark;
+  }
+
   body {
-    background-color: #f4f6f8;
-    color: #0d1f33;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: -0.005em;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     letter-spacing: -0.02em;
   }
 }
@@ -45,7 +77,223 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Thanh cuộn tinh gọn cho bảng và sidebar */
+/* ============================================================================
+   ĐỒNG BỘ DARK MODE TOÀN HỆ THỐNG (7 PHÂN HỆ + SIDEBAR + CARDS + CHARTS)
+   ============================================================================ */
+.dark .bg-white,
+.dark .bg-white\/90,
+.dark .bg-white\/85,
+.dark .bg-white\/80 {
+  background-color: #111a2e !important;
+}
+
+.dark .bg-slate-50,
+.dark .bg-slate-50\/80,
+.dark .bg-slate-50\/75,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/50 {
+  background-color: #152036 !important;
+}
+
+.dark .bg-slate-100,
+.dark .bg-slate-100\/90,
+.dark .bg-slate-100\/80,
+.dark .bg-navy-50 {
+  background-color: #1a2740 !important;
+}
+
+.dark .bg-slate-200,
+.dark .bg-slate-200\/70 {
+  background-color: #233350 !important;
+}
+
+.dark .bg-navy-900 {
+  background-color: #162440;
+  border-color: #24375a;
+}
+
+/* Soft tinted KPI & Alert surfaces in Dark Mode */
+.dark .bg-blue-50,
+.dark .bg-blue-50\/80,
+.dark .bg-blue-50\/70 {
+  background-color: rgba(37, 99, 235, 0.14) !important;
+}
+
+.dark .bg-indigo-50,
+.dark .bg-indigo-50\/80,
+.dark .bg-violet-50,
+.dark .bg-violet-50\/80 {
+  background-color: rgba(99, 102, 241, 0.14) !important;
+}
+
+.dark .bg-teal-50,
+.dark .bg-teal-50\/80,
+.dark .bg-teal-50\/60 {
+  background-color: rgba(20, 184, 166, 0.14) !important;
+}
+
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/80,
+.dark .bg-emerald-50\/70 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+.dark .bg-amber-50,
+.dark .bg-amber-50\/80,
+.dark .bg-amber-50\/75,
+.dark .bg-amber-50\/70 {
+  background-color: rgba(245, 158, 11, 0.13) !important;
+}
+
+.dark .bg-rose-50,
+.dark .bg-rose-50\/80,
+.dark .bg-rose-50\/70,
+.dark .bg-rose-50\/50 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+/* Typography contrast in Dark Mode */
+.dark .text-navy-900,
+.dark .text-navy-800,
+.dark .text-slate-900 {
+  color: #f1f5f9 !important;
+}
+
+.dark .text-slate-800,
+.dark .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+.dark .text-slate-500 {
+  color: #8496ae !important;
+}
+
+.dark .text-blue-700,
+.dark .text-blue-600 {
+  color: #60a5fa !important;
+}
+
+.dark .text-indigo-700,
+.dark .text-violet-700 {
+  color: #a5b4fc !important;
+}
+
+.dark .text-teal-950,
+.dark .text-teal-900,
+.dark .text-teal-800,
+.dark .text-teal-700 {
+  color: #5eead4 !important;
+}
+
+.dark .text-emerald-950,
+.dark .text-emerald-800,
+.dark .text-emerald-700,
+.dark .text-emerald-600 {
+  color: #6ee7b7 !important;
+}
+
+.dark .text-amber-950,
+.dark .text-amber-900,
+.dark .text-amber-900\/90,
+.dark .text-amber-900\/80,
+.dark .text-amber-800,
+.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+.dark .text-rose-950,
+.dark .text-rose-900,
+.dark .text-rose-800,
+.dark .text-rose-800\/80,
+.dark .text-rose-700,
+.dark .text-rose-600 {
+  color: #fda4af !important;
+}
+
+/* Borders in Dark Mode */
+.dark .border-slate-200,
+.dark .border-slate-200\/90,
+.dark .border-slate-200\/85,
+.dark .border-slate-200\/80,
+.dark .border-slate-300,
+.dark .border-navy-200,
+.dark .border-navy-100 {
+  border-color: #1e2d47 !important;
+}
+
+.dark .border-slate-100 {
+  border-color: #18253b !important;
+}
+
+.dark .border-blue-100,
+.dark .border-blue-200 {
+  border-color: rgba(59, 130, 246, 0.25) !important;
+}
+
+.dark .border-indigo-100,
+.dark .border-violet-100 {
+  border-color: rgba(129, 140, 248, 0.25) !important;
+}
+
+.dark .border-teal-200,
+.dark .border-teal-200\/90,
+.dark .border-teal-200\/80 {
+  border-color: rgba(45, 212, 191, 0.28) !important;
+}
+
+.dark .border-emerald-100,
+.dark .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.25) !important;
+}
+
+.dark .border-amber-100,
+.dark .border-amber-200,
+.dark .border-amber-200\/90,
+.dark .border-amber-200\/80,
+.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+.dark .border-rose-100,
+.dark .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.28) !important;
+}
+
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #18253b !important;
+}
+
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-50\/80:hover,
+.dark .hover\:bg-slate-50\/70:hover,
+.dark .hover\:bg-slate-100:hover {
+  background-color: #1a2740 !important;
+}
+
+.dark .hover\:border-slate-300:hover {
+  border-color: #2d4266 !important;
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: #0d1526 !important;
+  color: #f1f5f9 !important;
+  border-color: #233350 !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Thanh cuộn tinh gọn */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -62,4 +310,12 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #273754;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3a5178;
 }

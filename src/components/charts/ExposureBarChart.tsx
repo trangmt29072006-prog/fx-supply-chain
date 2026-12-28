@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTheme } from "@/context/ThemeContext";
 import {
   Bar,
   BarChart,
@@ -63,6 +64,13 @@ export function ExposureBarChart({
   data: ExposureBarPoint[];
   height?: number;
 }) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const gridColor = isDark ? "#1E314A" : "#E2E8F0";
+  const tickColor = isDark ? "#94A3B8" : "#64748B";
+  const hedgedFill = isDark ? "#38BDF8" : "#0D1F33";
+  const unhedgedFill = isDark ? "#2DD4BF" : "#14B8A6";
+
   return (
     <div style={{ width: "100%", height }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -74,20 +82,20 @@ export function ExposureBarChart({
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke="#E2E8F0"
+            stroke={gridColor}
           />
           <XAxis
             dataKey="month"
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: tickColor }}
             dy={6}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
             width={44}
-            tick={{ fontSize: 11, fill: "#64748B" }}
+            tick={{ fontSize: 11, fill: tickColor }}
             tickFormatter={(v: number) => `${v}k`}
           />
           <Tooltip content={<ExposureTooltip />} />
@@ -99,14 +107,14 @@ export function ExposureBarChart({
           <Bar
             dataKey="hedged"
             name="Đã phòng vệ (DEMO)"
-            fill="#10243A"
+            fill={hedgedFill}
             radius={[6, 6, 0, 0]}
             maxBarSize={26}
           />
           <Bar
             dataKey="unhedged"
             name="Chưa phòng vệ (DEMO)"
-            fill="#14B8A6"
+            fill={unhedgedFill}
             radius={[6, 6, 0, 0]}
             maxBarSize={26}
           />

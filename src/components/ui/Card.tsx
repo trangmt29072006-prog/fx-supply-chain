@@ -121,7 +121,7 @@ export function KpiCard({
             </span>
             <span className={tagClasses}>{demoTag}</span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tracking-tight text-navy-900 tabular-nums whitespace-nowrap">
+          <div className="mt-2 font-mono text-lg sm:text-xl font-bold tracking-tight text-navy-900 tabular-nums truncate">
             {value}
           </div>
         </div>
