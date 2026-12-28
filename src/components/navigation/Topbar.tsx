@@ -73,7 +73,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
 
   const displayName = user
     ? profile?.fullName?.trim() || user.email?.split("@")[0] || "Người dùng"
-    : "Nguyễn Minh Khôi";
+    : "Thu Trang";
   const displayCompany = user
     ? profile?.companyName?.trim() || "Tài khoản Supabase"
     : "Chế độ DEMO · Đăng nhập";
