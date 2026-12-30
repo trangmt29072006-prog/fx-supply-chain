@@ -19,6 +19,7 @@ import { Button, LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/Form";
 import { FxTrendChart } from "@/components/charts/FxTrendChart";
+import { BankComparisonCard } from "@/components/fx/BankComparisonCard";
 import { BidAskCrossRateCard } from "@/components/fx/BidAskCrossRateCard";
 import { CurrencyConverterCard } from "@/components/fx/CurrencyConverterCard";
 import { FxSourceMetaBar } from "@/components/fx/FxSourceMetaBar";
@@ -690,6 +691,13 @@ export default function ExchangeRatesPage() {
           </div>
         </Card>
       </div>
+
+      {/* SO SÁNH TỶ GIÁ GIỮA CÁC NGÂN HÀNG THƯƠNG MẠI (VIETCOMBANK LIVE + DEMO / TỰ NHẬP) */}
+      <BankComparisonCard
+        vcbData={vcbHook.data}
+        vcbLoading={vcbHook.loading}
+        initialCurrency="USD"
+      />
 
       {/* KHU VỰC TÍNH TỶ GIÁ CHÉO (BID – ASK) THEO 3 CÔNG THỨC CHUẨN */}
       <BidAskCrossRateCard
