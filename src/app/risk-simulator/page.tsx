@@ -56,7 +56,7 @@ const SIMULATOR_PAIRS = [
   "KRW/VND",
 ];
 
-const SLIDER_TICKS = [-5, -2, 0, 1, 2, 3, 4, 5] as const;
+const SLIDER_TICKS = [-5, -3, -2, 0, 2, 3, 5] as const;
 
 function parseNumber(raw: string): number {
   const cleaned = raw.trim().replace(",", ".");
@@ -309,7 +309,25 @@ function RiskSimulatorContent() {
     }));
   }, [simResult]);
 
-  const sliderProgressPercent = ((Math.max(-5, Math.min(5, sliderShock)) + 5) / 10) * 100;
+  const clampedSliderShock = Math.max(-5, Math.min(5, sliderShock));
+  const sliderRatio = (clampedSliderShock - -5) / 10;
+  const sliderProgressPercent = sliderRatio * 100;
+  const sliderThumbCenterCss = `calc(${sliderProgressPercent}% + ${Number((8 - sliderRatio * 16).toFixed(2))}px)`;
+  const tooltipStyle: React.CSSProperties =
+    sliderRatio <= 0.05
+      ? { left: "0px", transform: "translateX(0)" }
+      : sliderRatio >= 0.95
+        ? { left: "100%", transform: "translateX(-100%)" }
+        : {
+            left: sliderThumbCenterCss,
+            transform: `translateX(-${(
+              sliderRatio < 0.18
+                ? (sliderRatio / 0.18) * 50
+                : sliderRatio > 0.82
+                  ? 50 + ((sliderRatio - 0.82) / 0.18) * 50
+                  : 50
+            ).toFixed(1)}%)`,
+          };
 
   const advisorHandoffHref = React.useMemo(() => {
     const params = new URLSearchParams({
@@ -592,7 +610,7 @@ function RiskSimulatorContent() {
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       Tỷ giá mô phỏng
                     </div>
-                    <div className="mt-0.5 flex items-baseline gap-1.5 font-mono">
+                    <div className="mt-0.5 flex items-baseline gap-1.5">
                       <span className="text-xl font-bold text-slate-900 dark:text-white tabular-nums">
                         {formatExchangeRate(
                           activeSliderOutcome.revisedRate,
@@ -607,7 +625,7 @@ function RiskSimulatorContent() {
                             ? "text-[#EF4444]"
                             : activeSliderOutcome.shockPercent < 0
                               ? "text-[#0D9488]"
-                              : "text-slate-500"
+                              : "text-slate-500 dark:text-slate-400"
                         )}
                       >
                         ({formatPercentVi(activeSliderOutcome.shockPercent)})
@@ -619,7 +637,7 @@ function RiskSimulatorContent() {
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       Tỷ giá cơ sở
                     </div>
-                    <div className="mt-0.5 font-mono text-xl font-bold text-slate-900 dark:text-white tabular-nums">
+                    <div className="mt-0.5 text-xl font-bold text-slate-900 dark:text-white tabular-nums">
                       {formatExchangeRate(simResult.baselineRate, "VND")} ₫
                     </div>
                   </div>
@@ -629,15 +647,13 @@ function RiskSimulatorContent() {
 
             {/* Thanh trượt + Badge chi phí tăng/giảm trực quan */}
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
-              <div className="flex-1 pt-8 pb-1">
+              <div className="flex-1 pt-9 pb-1">
                 <div className="relative">
-                  {/* Nhãn xanh Cobalt nổi phía trên nút kéo */}
+                  {/* Nhãn xanh Cobalt bám đúng tâm nút tròn xanh */}
                   {activeSliderOutcome && (
                     <div
-                      className="pointer-events-none absolute -top-9 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#2563EB] px-2.5 py-1 font-mono text-[11px] font-semibold text-white shadow-sm transition-all duration-75"
-                      style={{
-                        left: `${Math.min(90, Math.max(10, sliderProgressPercent))}%`,
-                      }}
+                      className="pointer-events-none absolute -top-9 whitespace-nowrap rounded-lg bg-[#2563EB] px-2.5 py-1 text-xs font-semibold text-white shadow-sm tabular-nums transition-[left,transform] duration-75"
+                      style={tooltipStyle}
                     >
                       {formatPercentVi(activeSliderOutcome.shockPercent, {
                         decimals:
@@ -658,21 +674,30 @@ function RiskSimulatorContent() {
                     min={-5}
                     max={5}
                     step={0.5}
-                    value={Math.max(-5, Math.min(5, sliderShock))}
+                    value={clampedSliderShock}
                     onChange={(e) => {
                       const next = Number(e.target.value);
                       setCustomShockInput("");
                       setSliderShock(next);
                     }}
                     aria-label="Thanh trượt phần trăm biến động tỷ giá từ -5% đến +5%"
-                    className="w-full h-2 rounded-full appearance-none cursor-pointer bg-slate-200 dark:bg-slate-700 accent-[#2563EB]"
+                    className="block w-full h-2 rounded-full appearance-none cursor-pointer bg-slate-200 dark:bg-slate-700 accent-[#2563EB] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#2563EB] [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white dark:[&::-webkit-slider-thumb]:border-slate-900 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#2563EB] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white dark:[&::-moz-range-thumb]:border-slate-900"
                   />
 
-                  {/* Mốc nhanh phía dưới thanh trượt */}
-                  <div className="mt-2.5 flex items-center justify-between gap-1 text-[11px]">
+                  {/* Mốc nhanh đặt đúng tỷ lệ phần trăm thực tế của thanh trượt (-5% đến +5%) */}
+                  <div className="relative w-full h-6 mt-2.5 text-[11px]">
                     {SLIDER_TICKS.map((tick) => {
                       const isCurrent =
                         customShockInput.trim() === "" && sliderShock === tick;
+                      const tickRatio = (tick - -5) / 10;
+                      const tickPct = tickRatio * 100;
+                      const tickStyle: React.CSSProperties | undefined =
+                        tick === -5 || tick === 5
+                          ? undefined
+                          : {
+                              left: `calc(${tickPct}% + ${Number((8 - tickRatio * 16).toFixed(2))}px)`,
+                            };
+
                       return (
                         <button
                           key={tick}
@@ -681,8 +706,14 @@ function RiskSimulatorContent() {
                             setCustomShockInput("");
                             setSliderShock(tick);
                           }}
+                          style={tickStyle}
                           className={cn(
-                            "rounded-md px-1.5 py-0.5 font-mono transition-colors cursor-pointer",
+                            "absolute top-0 whitespace-nowrap rounded-md px-1 py-0.5 tabular-nums transition-colors cursor-pointer",
+                            tick === -5
+                              ? "left-0"
+                              : tick === 5
+                                ? "right-0"
+                                : "-translate-x-1/2",
                             isCurrent
                               ? "font-bold text-[#2563EB] dark:text-blue-400"
                               : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -705,7 +736,7 @@ function RiskSimulatorContent() {
                 <div className="shrink-0">
                   <div
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 font-mono text-xs sm:text-sm font-bold tabular-nums",
+                      "inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-semibold tabular-nums",
                       activeSliderOutcome.differenceVnd > 0
                         ? "border-red-200 bg-[#FEF2F2] text-[#DC2626] dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-300"
                         : activeSliderOutcome.differenceVnd < 0
