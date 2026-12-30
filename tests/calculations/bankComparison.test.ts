@@ -5,7 +5,7 @@ import {
   validateCustomBankQuote,
 } from "@/lib/calculations/bankComparison";
 import {
-  parseBidvPayload,
+  parseSacombankPayload,
   parseTechcombankPayload,
   parseVietinBankHtml,
   type CommercialBankData,
@@ -75,9 +75,9 @@ describe("So sánh tỷ giá ngân hàng 100% LIVE (bankComparison & parsers)", 
   it("xếp hạng chính xác Bán rẻ nhất, Mua cao nhất và tiền tiết kiệm từ 4 ngân hàng Live thật", () => {
     const banks: CommercialBankData[] = [
       makeBank("vcb", "Vietcombank", "VCB", 25780, 26160),
-      makeBank("bidv", "BIDV", "BIDV", 25765, 26145),
       makeBank("vietinbank", "VietinBank", "CTG", 25784, 26164),
       makeBank("techcombank", "Techcombank", "TCB", 25780, 26155),
+      makeBank("sacombank", "Sacombank", "STB", 25790, 26160),
     ];
 
     const result = buildLiveBankComparison({
@@ -88,18 +88,18 @@ describe("So sánh tỷ giá ngân hàng 100% LIVE (bankComparison & parsers)", 
 
     expect(result.validBankCount).toBe(4);
     expect(result.liveBankCount).toBe(4);
-    expect(result.bestSellBank?.id).toBe("bidv");
+    expect(result.bestSellBank?.id).toBe("techcombank");
     expect(result.worstSellBank?.id).toBe("vietinbank");
-    expect(result.bestBuyBank?.id).toBe("vietinbank");
-    expect(result.sellDiffPerUnit).toBe(19);
-    expect(result.importSavingsVnd).toBe(1900000);
-    expect(formatSavingsVndVi(result.importSavingsVnd)).toBe("1,9 triệu ₫");
+    expect(result.bestBuyBank?.id).toBe("sacombank");
+    expect(result.sellDiffPerUnit).toBe(9);
+    expect(result.importSavingsVnd).toBe(900000);
+    expect(formatSavingsVndVi(result.importSavingsVnd)).toBe("900.000 ₫");
   });
 
   it("KHÔNG tự bịa số liệu khi ngân hàng mất kết nối và cho phép người dùng tự nhập báo giá", () => {
     const banks: CommercialBankData[] = [
       makeBank("vcb", "Vietcombank", "VCB", 25780, 26160, "live"),
-      makeBank("bidv", "BIDV", "BIDV", null, null, "unavailable"),
+      makeBank("sacombank", "Sacombank", "STB", null, null, "unavailable"),
     ];
 
     const single = buildLiveBankComparison({
@@ -113,19 +113,18 @@ describe("So sánh tỷ giá ngân hàng 100% LIVE (bankComparison & parsers)", 
     expect(single.rows[1].sell).toBeNull();
     expect(single.singleBankTotalVnd).toBe(2616000000);
 
-    // Khi người dùng nhập báo giá thực tế cho BIDV -> chuyển sang 'custom' và tính tiết kiệm
     const withCustom = buildLiveBankComparison({
       currency: "USD",
       tradeAmount: 100000,
       banks,
       customQuotes: {
-        bidv: { buyTransfer: 25810, sell: 26120 },
+        sacombank: { buyTransfer: 25810, sell: 26120 },
       },
     });
 
     expect(withCustom.validBankCount).toBe(2);
     expect(withCustom.rows[1].source).toBe("custom");
-    expect(withCustom.bestSellBank?.id).toBe("bidv");
+    expect(withCustom.bestSellBank?.id).toBe("sacombank");
     expect(withCustom.importSavingsVnd).toBe(4000000);
   });
 
@@ -135,20 +134,31 @@ describe("So sánh tỷ giá ngân hàng 100% LIVE (bankComparison & parsers)", 
     expect(validateCustomBankQuote(25780, 26140).valid).toBe(true);
   });
 
-  it("parse chính xác payload JSON thật từ BIDV, Techcombank và HTML SSR của VietinBank", () => {
-    const bidv = parseBidvPayload({
-      hour: "15:25",
-      day_vi: "30/12/2026",
+  it("parse chính xác payload JSON thật từ Sacombank, Techcombank và HTML SSR của VietinBank", () => {
+    const sacom = parseSacombankPayload({
+      statusCode: 200,
       data: [
-        { currency: "USD(1-2-5)", muaTm: "24,735", muaCk: "-", ban: "-" },
-        { currency: "USD", muaTm: "25,765", muaCk: "25,765", ban: "26,145" },
-        { currency: "EUR", muaTm: "27,090", muaCk: "27,112", ban: "28,261" },
+        {
+          currencyCode: "USD",
+          bidInCash: 25790,
+          bidInTransfer: 25790,
+          offerInTransfer: 26160,
+          createdDate: "12/30/2026 14:12:27 PM",
+        },
+        {
+          currencyCode: "EUR",
+          bidInCash: 27000,
+          bidInTransfer: 27173,
+          offerInTransfer: 28148,
+          createdDate: "12/30/2026 14:12:27 PM",
+        },
       ],
     });
-    expect(bidv.status).toBe("live");
-    expect(bidv.rates.USD.buyTransfer).toBe(25765);
-    expect(bidv.rates.USD.sell).toBe(26145);
-    expect(bidv.rates.EUR.sell).toBe(28261);
+    expect(sacom.status).toBe("live");
+    expect(sacom.updatedAtDisplayVi).toBe("30/12/2026 · 14:12");
+    expect(sacom.rates.USD.buyTransfer).toBe(25790);
+    expect(sacom.rates.USD.sell).toBe(26160);
+    expect(sacom.rates.EUR.sell).toBe(28148);
 
     const tcb = parseTechcombankPayload({
       exchangeRate: {

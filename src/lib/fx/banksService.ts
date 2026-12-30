@@ -1,9 +1,9 @@
 /**
- * Dịch vụ tổng hợp tỷ giá ngoại tệ 100% LIVE từ các ngân hàng thương mại Việt Nam.
- * - Vietcombank: XML chính thức (tái sử dụng vcbService.ts).
- * - BIDV: JSON chính thức từ ServicesBIDV/ExchangeDetailServlet.
- * - VietinBank: Dữ liệu JSON nhúng trên trang tỷ giá chính thức vietinbank.vn.
- * - Techcombank: JSON chính thức từ techcombank.com AEM integration endpoint.
+ * Dịch vụ tổng hợp tỷ giá ngoại tệ 100% LIVE từ 4 ngân hàng thương mại Việt Nam ổn định nhất:
+ * - Vietcombank (VCB): XML chính thức (tái sử dụng vcbService.ts).
+ * - VietinBank (CTG): Dữ liệu JSON nhúng trên trang tỷ giá chính thức vietinbank.vn.
+ * - Techcombank (TCB): JSON chính thức từ techcombank.com AEM integration endpoint.
+ * - Sacombank (STB): JSON chính thức từ sacombank.com.vn AEM exchange-rate endpoint.
  * - Tùy chọn: Nếu biến môi trường ALLRATESTODAY_API_KEY được cấu hình, ưu tiên gọi
  *   https://allratestoday.com/api/v1/bank-rates/vn để đồng bộ tất cả ngân hàng trong 1 request.
  *
@@ -17,7 +17,11 @@ import {
   type VcbSupportedCode,
 } from "@/lib/fx/vcbService";
 
-export type CommercialBankId = "vcb" | "bidv" | "vietinbank" | "techcombank";
+export type CommercialBankId =
+  | "vcb"
+  | "vietinbank"
+  | "techcombank"
+  | "sacombank";
 
 export type SpreadLevel = "low" | "medium" | "high" | "unknown";
 
@@ -164,6 +168,30 @@ function formatIsoToVi(rawIso: string | undefined): string {
   return formatNowVi(parsed);
 }
 
+/**
+ * Định dạng chuỗi ngày giờ Sacombank dạng "12/30/2026 14:12:27 PM" -> "30/12/2026 · 14:12".
+ */
+function formatSacombankDateVi(raw: string | undefined): string {
+  if (!raw) return formatNowVi();
+  const match = raw
+    .trim()
+    .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);
+  if (match) {
+    const month = match[1].padStart(2, "0");
+    const day = match[2].padStart(2, "0");
+    const year = match[3];
+    let hour = Number(match[4]);
+    const minute = match[5];
+    const ampm = match[6]?.toUpperCase();
+
+    if (ampm === "PM" && hour < 12) hour += 12;
+    if (ampm === "AM" && hour === 12) hour = 0;
+
+    return `${day}/${month}/${year} · ${String(hour).padStart(2, "0")}:${minute}`;
+  }
+  return formatIsoToVi(raw);
+}
+
 function makeUnavailableBank(
   id: CommercialBankId,
   name: string,
@@ -231,91 +259,7 @@ async function fetchVietcombankBank(
 }
 
 /**
- * Parser thuần cho JSON chính thức của BIDV (`ServicesBIDV/ExchangeDetailServlet`).
- */
-export function parseBidvPayload(payload: unknown): CommercialBankData {
-  const obj = payload as {
-    hour?: string;
-    day_vi?: string;
-    data?: Array<{
-      currency?: string;
-      muaTm?: string;
-      muaCk?: string;
-      ban?: string;
-    }>;
-  } | null;
-
-  if (!obj || !Array.isArray(obj.data)) {
-    return makeUnavailableBank("bidv", "BIDV", "BIDV", "BIDV");
-  }
-
-  const rates = createEmptyRatesMap();
-  let validCount = 0;
-
-  for (const target of BANK_TARGET_CURRENCIES) {
-    // Khớp chính xác mã tiền tệ (bỏ qua các dòng mệnh giá nhỏ như USD(1-2-5))
-    const row = obj.data.find(
-      (item) => String(item.currency ?? "").trim().toUpperCase() === target.code
-    );
-    if (!row) continue;
-
-    const buyCash = parseRateNumber(row.muaTm);
-    const buyTransfer = parseRateNumber(row.muaCk);
-    const sell = parseRateNumber(row.ban);
-    rates[target.code] = makeCurrencyRate(
-      target.code,
-      target.nameVi,
-      buyCash,
-      buyTransfer,
-      sell
-    );
-    if (buyTransfer !== null && sell !== null) {
-      validCount += 1;
-    }
-  }
-
-  if (validCount === 0) {
-    return makeUnavailableBank("bidv", "BIDV", "BIDV", "BIDV");
-  }
-
-  const updatedAtDisplayVi =
-    obj.day_vi && obj.hour
-      ? `${obj.day_vi.trim()} · ${obj.hour.trim()}`
-      : formatNowVi();
-
-  return {
-    id: "bidv",
-    name: "BIDV",
-    shortCode: "BIDV",
-    status: "live",
-    source: "BIDV",
-    updatedAtDisplayVi,
-    rates,
-  };
-}
-
-async function fetchBidvBank(): Promise<CommercialBankData> {
-  try {
-    const res = await fetch(
-      "https://bidv.com.vn/ServicesBIDV/ExchangeDetailServlet",
-      {
-        headers: STANDARD_HEADERS,
-        cache: "no-store",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      }
-    );
-    if (!res.ok) {
-      return makeUnavailableBank("bidv", "BIDV", "BIDV", "BIDV");
-    }
-    const json = await res.json();
-    return parseBidvPayload(json);
-  } catch {
-    return makeUnavailableBank("bidv", "BIDV", "BIDV", "BIDV");
-  }
-}
-
-/**
- * Parser thuần cho dữ liệu JSON nhúng trên trang tỷ giá chính thức của VietinBank.
+ * 2. VietinBank — Parser thuần cho dữ liệu JSON nhúng trên trang tỷ giá chính thức.
  */
 export function parseVietinBankHtml(html: string): CommercialBankData {
   if (!html) {
@@ -413,7 +357,7 @@ async function fetchVietinBank(): Promise<CommercialBankData> {
 }
 
 /**
- * Parser thuần cho JSON chính thức của Techcombank (AEM integration endpoint).
+ * 3. Techcombank — Parser thuần cho JSON chính thức (AEM integration endpoint).
  */
 export function parseTechcombankPayload(payload: unknown): CommercialBankData {
   const obj = payload as {
@@ -525,6 +469,93 @@ async function fetchTechcombank(): Promise<CommercialBankData> {
 }
 
 /**
+ * 4. Sacombank — Parser thuần cho JSON chính thức (AEM exchange-rate latest endpoint).
+ */
+export function parseSacombankPayload(payload: unknown): CommercialBankData {
+  const obj = payload as {
+    statusCode?: number;
+    data?: Array<{
+      currencyCode?: string;
+      bidInCash?: number | string;
+      bidInTransfer?: number | string;
+      offerInTransfer?: number | string;
+      offerInCash?: number | string;
+      createdDate?: string;
+    }>;
+  } | null;
+
+  const list = obj?.data;
+  if (!Array.isArray(list)) {
+    return makeUnavailableBank("sacombank", "Sacombank", "STB", "Sacombank");
+  }
+
+  const rates = createEmptyRatesMap();
+  let validCount = 0;
+  let latestCreatedDate: string | undefined;
+
+  for (const target of BANK_TARGET_CURRENCIES) {
+    const row = list.find(
+      (item) =>
+        String(item.currencyCode ?? "").trim().toUpperCase() === target.code
+    );
+    if (!row) continue;
+
+    const buyCash = parseRateNumber(row.bidInCash);
+    const buyTransfer = parseRateNumber(row.bidInTransfer);
+    const sell =
+      parseRateNumber(row.offerInTransfer) ?? parseRateNumber(row.offerInCash);
+
+    rates[target.code] = makeCurrencyRate(
+      target.code,
+      target.nameVi,
+      buyCash,
+      buyTransfer,
+      sell
+    );
+    if (buyTransfer !== null && sell !== null) {
+      validCount += 1;
+      if (!latestCreatedDate && row.createdDate) {
+        latestCreatedDate = row.createdDate;
+      }
+    }
+  }
+
+  if (validCount === 0) {
+    return makeUnavailableBank("sacombank", "Sacombank", "STB", "Sacombank");
+  }
+
+  return {
+    id: "sacombank",
+    name: "Sacombank",
+    shortCode: "STB",
+    status: "live",
+    source: "Sacombank",
+    updatedAtDisplayVi: formatSacombankDateVi(latestCreatedDate),
+    rates,
+  };
+}
+
+async function fetchSacombank(): Promise<CommercialBankData> {
+  try {
+    const res = await fetch(
+      "https://www.sacombank.com.vn/cong-cu/ty-gia/_jcr_content.sacom.exchange-rate.latest.json",
+      {
+        headers: STANDARD_HEADERS,
+        cache: "no-store",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      }
+    );
+    if (!res.ok) {
+      return makeUnavailableBank("sacombank", "Sacombank", "STB", "Sacombank");
+    }
+    const json = await res.json();
+    return parseSacombankPayload(json);
+  } catch {
+    return makeUnavailableBank("sacombank", "Sacombank", "STB", "Sacombank");
+  }
+}
+
+/**
  * Tùy chọn ưu tiên: nếu cấu hình ALLRATESTODAY_API_KEY, gọi đồng bộ 1 request từ AllRatesToday.
  */
 async function tryFetchAllRatesToday(
@@ -570,11 +601,12 @@ async function tryFetchAllRatesToday(
     > = {
       vcb: { id: "vcb", name: "Vietcombank", shortCode: "VCB" },
       vietcombank: { id: "vcb", name: "Vietcombank", shortCode: "VCB" },
-      bidv: { id: "bidv", name: "BIDV", shortCode: "BIDV" },
       ctg: { id: "vietinbank", name: "VietinBank", shortCode: "CTG" },
       vietinbank: { id: "vietinbank", name: "VietinBank", shortCode: "CTG" },
       tcb: { id: "techcombank", name: "Techcombank", shortCode: "TCB" },
       techcombank: { id: "techcombank", name: "Techcombank", shortCode: "TCB" },
+      stb: { id: "sacombank", name: "Sacombank", shortCode: "STB" },
+      sacombank: { id: "sacombank", name: "Sacombank", shortCode: "STB" },
     };
 
     const result: Partial<Record<CommercialBankId, CommercialBankData>> = {};
@@ -633,7 +665,7 @@ async function tryFetchAllRatesToday(
 }
 
 /**
- * Lấy bảng tỷ giá 100% LIVE từ 4 ngân hàng thương mại Việt Nam (cache 15 phút, hỗ trợ ?refresh=1).
+ * Lấy bảng tỷ giá 100% LIVE từ 4 ngân hàng thương mại Việt Nam ổn định nhất (cache 15 phút, ?refresh=1).
  */
 export async function getCommercialBanksRates(
   forceRefresh = false
@@ -654,20 +686,22 @@ export async function getCommercialBanksRates(
     allRatesMap = await tryFetchAllRatesToday(allRatesApiKey);
   }
 
-  const [vcb, bidv, vietinbank, techcombank] = await Promise.all([
+  const [vcb, vietinbank, techcombank, sacombank] = await Promise.all([
     allRatesMap?.vcb
       ? Promise.resolve(allRatesMap.vcb)
       : fetchVietcombankBank(forceRefresh),
-    allRatesMap?.bidv ? Promise.resolve(allRatesMap.bidv) : fetchBidvBank(),
     allRatesMap?.vietinbank
       ? Promise.resolve(allRatesMap.vietinbank)
       : fetchVietinBank(),
     allRatesMap?.techcombank
       ? Promise.resolve(allRatesMap.techcombank)
       : fetchTechcombank(),
+    allRatesMap?.sacombank
+      ? Promise.resolve(allRatesMap.sacombank)
+      : fetchSacombank(),
   ]);
 
-  const banks: CommercialBankData[] = [vcb, bidv, vietinbank, techcombank];
+  const banks: CommercialBankData[] = [vcb, vietinbank, techcombank, sacombank];
   const liveCount = banks.filter((b) => b.status === "live").length;
   const retrievedAt = new Date().toISOString();
 
