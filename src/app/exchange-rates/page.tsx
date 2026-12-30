@@ -19,6 +19,7 @@ import { Button, LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/Form";
 import { FxTrendChart } from "@/components/charts/FxTrendChart";
+import { BidAskCrossRateCard } from "@/components/fx/BidAskCrossRateCard";
 import { CurrencyConverterCard } from "@/components/fx/CurrencyConverterCard";
 import { FxSourceMetaBar } from "@/components/fx/FxSourceMetaBar";
 import {
@@ -689,6 +690,14 @@ export default function ExchangeRatesPage() {
           </div>
         </Card>
       </div>
+
+      {/* KHU VỰC TÍNH TỶ GIÁ CHÉO (BID – ASK) THEO 3 CÔNG THỨC CHUẨN */}
+      <BidAskCrossRateCard
+        vcbData={vcbHook.data}
+        vcbLoading={vcbHook.loading}
+        vcbError={vcbHook.error}
+        onRetryVcb={vcbHook.refresh}
+      />
 
       {/* BỘ CÔNG CỤ CHUYÊN SÂU TÙY CHỌN (QUY ĐỔI ĐA CHIỀU & KIỂM CHỨNG NGUỒN API) */}
       <div className="space-y-4">

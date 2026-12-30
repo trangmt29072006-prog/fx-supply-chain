@@ -16,6 +16,14 @@ export interface VcbRateItem {
   spreadLevel: "low" | "medium" | "high" | "unknown";
 }
 
+export interface VcbExtendedRateItem {
+  code: string;
+  nameVi: string;
+  buyCash: number | null;
+  buyTransfer: number;
+  sell: number;
+}
+
 export interface VcbRatesResponse {
   source: string;
   sourceUrl: string;
@@ -25,6 +33,8 @@ export interface VcbRatesResponse {
   updatedAtDisplayVi: string;
   retrievedAt: string;
   rates: VcbRateItem[];
+  /** Danh sách mở rộng toàn bộ ngoại tệ Vietcombank có cả Mua chuyển khoản (Bid) và Bán (Ask) cho công cụ tỷ giá chéo */
+  allRates?: VcbExtendedRateItem[];
 }
 
 const VCB_XML_URL =
@@ -84,16 +94,60 @@ function formatVcbDateTimeVi(rawDateTime: string): string {
   return trimmed;
 }
 
+const VCB_CURRENCY_NAMES_VI: Record<string, string> = {
+  USD: "Đô la Mỹ",
+  EUR: "Đồng Euro",
+  GBP: "Bảng Anh",
+  AUD: "Đô la Úc",
+  JPY: "Yên Nhật",
+  CNY: "Nhân dân tệ",
+  KRW: "Won Hàn Quốc",
+  SGD: "Đô la Singapore",
+  CAD: "Đô la Canada",
+  CHF: "Franc Thụy Sĩ",
+  HKD: "Đô la Hồng Kông",
+  THB: "Baht Thái",
+  MYR: "Ringgit Malaysia",
+  DKK: "Krone Đan Mạch",
+  NOK: "Krone Na Uy",
+  SEK: "Krona Thụy Điển",
+  INR: "Rupee Ấn Độ",
+  KWD: "Dinar Kuwait",
+  SAR: "Riyal Ả Rập Xê Út",
+  RUB: "Rúp Nga",
+};
+
+const EXTENDED_PRIORITY_ORDER = [
+  "EUR",
+  "USD",
+  "GBP",
+  "AUD",
+  "JPY",
+  "CNY",
+  "KRW",
+  "SGD",
+  "CAD",
+  "CHF",
+  "HKD",
+  "THB",
+];
+
 export function parseVcbXml(xmlText: string): {
   updatedAtVcb: string;
   rates: VcbRateItem[];
+  allRates: VcbExtendedRateItem[];
 } {
   const dateTimeMatch = xmlText.match(/<DateTime>([\s\S]*?)<\/DateTime>/i);
   const updatedAtVcb = dateTimeMatch?.[1]?.trim() ?? "";
 
   const parsedMap = new Map<
     string,
-    { buyCash: number | null; buyTransfer: number | null; sell: number | null }
+    {
+      nameRaw: string;
+      buyCash: number | null;
+      buyTransfer: number | null;
+      sell: number | null;
+    }
   >();
 
   const exrateRegex = /<Exrate\s+([^>]+?)\/>/gi;
@@ -109,6 +163,7 @@ export function parseVcbXml(xmlText: string): {
     const code = getAttr("CurrencyCode")?.trim().toUpperCase();
     if (code) {
       parsedMap.set(code, {
+        nameRaw: (getAttr("CurrencyName") ?? code).trim(),
         buyCash: parseVcbNumber(getAttr("Buy")),
         buyTransfer: parseVcbNumber(getAttr("Transfer")),
         sell: parseVcbNumber(getAttr("Sell")),
@@ -145,7 +200,29 @@ export function parseVcbXml(xmlText: string): {
     };
   });
 
-  return { updatedAtVcb, rates };
+  const allRates: VcbExtendedRateItem[] = [];
+  for (const [code, item] of parsedMap.entries()) {
+    if (item.buyTransfer !== null && item.sell !== null) {
+      allRates.push({
+        code,
+        nameVi: VCB_CURRENCY_NAMES_VI[code] ?? item.nameRaw,
+        buyCash: item.buyCash,
+        buyTransfer: item.buyTransfer,
+        sell: item.sell,
+      });
+    }
+  }
+
+  allRates.sort((a, b) => {
+    const idxA = EXTENDED_PRIORITY_ORDER.indexOf(a.code);
+    const idxB = EXTENDED_PRIORITY_ORDER.indexOf(b.code);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a.code.localeCompare(b.code);
+  });
+
+  return { updatedAtVcb, rates, allRates };
 }
 
 export async function getVietcombankRates(options?: {
@@ -177,7 +254,7 @@ export async function getVietcombankRates(options?: {
     }
 
     const xmlText = await response.text();
-    const { updatedAtVcb, rates } = parseVcbXml(xmlText);
+    const { updatedAtVcb, rates, allRates } = parseVcbXml(xmlText);
 
     const hasAnySell = rates.some((r) => r.sell !== null);
     if (!hasAnySell) {
@@ -195,6 +272,7 @@ export async function getVietcombankRates(options?: {
       updatedAtDisplayVi: formatVcbDateTimeVi(updatedAtVcb),
       retrievedAt: new Date().toISOString(),
       rates,
+      allRates,
     };
 
     cachedEntry = {
