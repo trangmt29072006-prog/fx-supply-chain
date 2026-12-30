@@ -1,19 +1,24 @@
 /**
- * Động cơ thuần (pure functions) cho module "So sánh tỷ giá giữa các ngân hàng thương mại".
+ * Động cơ thuần (pure functions) cho khối "Tỷ giá ngân hàng thương mại hôm nay".
  *
- * Nguyên tắc minh bạch dữ liệu:
- * - Chỉ duy nhất Vietcombank gắn nguồn "live" khi nhận được dữ liệu thật từ /api/fx/vcb.
- * - BIDV, VietinBank, Techcombank mặc định gắn nguồn "demo" (Mẫu DEMO) dựa trên chênh lệch
- *   biên độ tham khảo phổ biến của ngân hàng thương mại Việt Nam.
- * - Khi người dùng nhập trực tiếp báo giá thực tế, nguồn của ngân hàng đó chuyển sang "custom" (Tự nhập).
+ * Nguyên tắc 100% dữ liệu thật:
+ * - TUYỆT ĐỐI không chứa bất kỳ mảng số liệu DEMO hay tỷ giá hardcode nào.
+ * - Mỗi ngân hàng chỉ nhận 1 trong 3 trạng thái minh bạch:
+ *   + "live": số liệu lấy trực tiếp từ /api/fx/banks (nguồn chính thức từng ngân hàng / AllRatesToday).
+ *   + "custom": người dùng chủ động nhập báo giá thực tế từ ngân hàng (để so sánh khi nguồn live gián đoạn hoặc có giá ưu đãi riêng).
+ *   + "unavailable": chưa kết nối được nguồn live (hiển thị trạng thái trung thực, không tự bịa số).
  */
 
-import type { VcbRateItem, VcbSupportedCode } from "@/lib/fx/vcbService";
+import {
+  classifyBankSpreadLevel,
+  type CommercialBankData,
+  type CommercialBankId,
+  type SpreadLevel,
+} from "@/lib/fx/banksService";
+import type { VcbSupportedCode } from "@/lib/fx/vcbService";
 import { roundVnd } from "./validation";
 
-export type BankId = "vcb" | "bidv" | "vietinbank" | "techcombank";
-
-export type BankQuoteSource = "live" | "demo" | "custom" | "unavailable";
+export type BankQuoteSource = "live" | "custom" | "unavailable";
 
 export interface CustomBankQuote {
   buyTransfer: number;
@@ -21,34 +26,38 @@ export interface CustomBankQuote {
 }
 
 export type CustomBankQuotesMap = Partial<
-  Record<VcbSupportedCode, Partial<Record<Exclude<BankId, "vcb">, CustomBankQuote>>>
+  Record<VcbSupportedCode, Partial<Record<CommercialBankId, CustomBankQuote>>>
 >;
 
 export interface BankComparisonRow {
-  id: BankId;
+  id: CommercialBankId;
   name: string;
   shortCode: string;
   source: BankQuoteSource;
+  sourceLabel: string;
+  updatedAtDisplayVi: string;
   buyTransfer: number | null;
   sell: number | null;
   spreadVnd: number | null;
   spreadPercent: number | null;
+  spreadLevel: SpreadLevel;
   isBestSell: boolean;
   isBestBuy: boolean;
-  isEditable: boolean;
+  error?: string;
 }
 
 export interface BankComparisonSummary {
   currency: VcbSupportedCode;
   tradeAmount: number;
   rows: BankComparisonRow[];
+  validBankCount: number;
+  liveBankCount: number;
   bestSellBank: BankComparisonRow | null;
   worstSellBank: BankComparisonRow | null;
   bestBuyBank: BankComparisonRow | null;
   sellDiffPerUnit: number;
   importSavingsVnd: number;
-  customCount: number;
-  hasLiveVcb: boolean;
+  singleBankTotalVnd: number | null;
 }
 
 export const COMPARISON_CURRENCIES: ReadonlyArray<{
@@ -67,60 +76,6 @@ export function getDefaultComparisonAmount(code: VcbSupportedCode): number {
   return (
     COMPARISON_CURRENCIES.find((c) => c.code === code)?.defaultAmount ?? 100000
   );
-}
-
-/**
- * Mức nền tham khảo DEMO dự phòng chỉ dùng khi API Vietcombank tạm gián đoạn.
- */
-const FALLBACK_DEMO_BASE: Record<
-  VcbSupportedCode,
-  { buyTransfer: number; sell: number }
-> = {
-  USD: { buyTransfer: 25780, sell: 26160 },
-  EUR: { buyTransfer: 27150, sell: 28300 },
-  CNY: { buyTransfer: 3540, sell: 3690 },
-  JPY: { buyTransfer: 162.1, sell: 171.8 },
-  KRW: { buyTransfer: 17.6, sell: 19.1 },
-};
-
-/**
- * Biên độ tham khảo DEMO tương đối (tính theo % so với mức chuẩn VCB) cho 3 ngân hàng chưa kết nối API trực tiếp.
- */
-const DEMO_BANK_PROFILES: ReadonlyArray<{
-  id: Exclude<BankId, "vcb">;
-  name: string;
-  shortCode: string;
-  buyOffsetRatio: number;
-  sellOffsetRatio: number;
-}> = [
-  {
-    id: "bidv",
-    name: "BIDV",
-    shortCode: "BIDV",
-    buyOffsetRatio: 0.0006,
-    sellOffsetRatio: -0.0004,
-  },
-  {
-    id: "vietinbank",
-    name: "VietinBank",
-    shortCode: "CTG",
-    buyOffsetRatio: 0.001,
-    sellOffsetRatio: 0.0006,
-  },
-  {
-    id: "techcombank",
-    name: "Techcombank",
-    shortCode: "TCB",
-    buyOffsetRatio: -0.0004,
-    sellOffsetRatio: -0.0014,
-  },
-];
-
-function roundBankRate(value: number, currency: VcbSupportedCode): number {
-  if (currency === "JPY" || currency === "KRW") {
-    return Math.round(value * 100) / 100;
-  }
-  return Math.round(value);
 }
 
 export function validateCustomBankQuote(
@@ -148,116 +103,112 @@ export function validateCustomBankQuote(
   return { valid: true };
 }
 
-function buildRowMetrics(
-  base: Omit<
-    BankComparisonRow,
-    "spreadVnd" | "spreadPercent" | "isBestSell" | "isBestBuy"
-  >
-): BankComparisonRow {
-  const validRates =
-    base.buyTransfer !== null &&
-    base.sell !== null &&
-    base.buyTransfer > 0 &&
-    base.sell > 0;
-
-  const spreadVnd = validRates
-    ? Math.round((base.sell! - base.buyTransfer!) * 100) / 100
-    : null;
-  const spreadPercent =
-    validRates && spreadVnd !== null
-      ? Math.round((spreadVnd / base.buyTransfer!) * 10000) / 100
-      : null;
-
+function buildMetrics(
+  buyTransfer: number | null,
+  sell: number | null
+): {
+  spreadVnd: number | null;
+  spreadPercent: number | null;
+  spreadLevel: SpreadLevel;
+} {
+  const valid =
+    buyTransfer !== null && sell !== null && buyTransfer > 0 && sell > 0;
+  if (!valid) {
+    return { spreadVnd: null, spreadPercent: null, spreadLevel: "unknown" };
+  }
+  const spreadVnd = Math.round((sell - buyTransfer) * 100) / 100;
+  const spreadPercent = Math.round((spreadVnd / buyTransfer) * 10000) / 100;
   return {
-    ...base,
     spreadVnd,
     spreadPercent,
-    isBestSell: false,
-    isBestBuy: false,
+    spreadLevel: classifyBankSpreadLevel(spreadPercent),
   };
 }
 
 /**
- * Xây dựng bảng so sánh 4 ngân hàng (Vietcombank Live + 3 ngân hàng DEMO/Tự nhập)
- * và tự động xếp hạng "Bán tốt nhất (Nhập khẩu)", "Mua tốt nhất (Xuất khẩu)" cùng ước tính tiết kiệm VND.
+ * Xây dựng bảng so sánh 100% dữ liệu LIVE (kèm tùy chọn báo giá tự nhập nếu người dùng muốn bổ sung).
  */
-export function buildBankComparison(params: {
+export function buildLiveBankComparison(params: {
   currency: VcbSupportedCode;
   tradeAmount: number;
-  vcbRate: VcbRateItem | null;
-  isVcbLive: boolean;
-  customQuotes?: Partial<Record<Exclude<BankId, "vcb">, CustomBankQuote>>;
+  banks: CommercialBankData[];
+  customQuotes?: Partial<Record<CommercialBankId, CustomBankQuote>>;
 }): BankComparisonSummary {
-  const { currency, vcbRate, isVcbLive, customQuotes } = params;
+  const { currency, banks, customQuotes } = params;
   const safeAmount =
     Number.isFinite(params.tradeAmount) && params.tradeAmount > 0
       ? params.tradeAmount
       : 0;
 
-  const hasLiveVcb =
-    Boolean(isVcbLive) &&
-    vcbRate !== null &&
-    vcbRate.buyTransfer !== null &&
-    vcbRate.sell !== null &&
-    vcbRate.buyTransfer > 0 &&
-    vcbRate.sell > 0;
+  let liveBankCount = 0;
 
-  const demoAnchor = hasLiveVcb
-    ? { buyTransfer: vcbRate!.buyTransfer!, sell: vcbRate!.sell! }
-    : FALLBACK_DEMO_BASE[currency];
+  const rows: BankComparisonRow[] = banks.map((bank) => {
+    const custom = customQuotes?.[bank.id];
+    const hasCustom =
+      custom !== undefined &&
+      validateCustomBankQuote(custom.buyTransfer, custom.sell).valid;
 
-  const vcbRow = buildRowMetrics({
-    id: "vcb",
-    name: "Vietcombank",
-    shortCode: "VCB",
-    source: hasLiveVcb ? "live" : "unavailable",
-    buyTransfer: hasLiveVcb ? vcbRate!.buyTransfer : null,
-    sell: hasLiveVcb ? vcbRate!.sell : null,
-    isEditable: false,
-  });
-
-  let customCount = 0;
-
-  const peerRows: BankComparisonRow[] = DEMO_BANK_PROFILES.map((profile) => {
-    const custom = customQuotes?.[profile.id];
-    if (
-      custom &&
-      validateCustomBankQuote(custom.buyTransfer, custom.sell).valid
-    ) {
-      customCount += 1;
-      return buildRowMetrics({
-        id: profile.id,
-        name: profile.name,
-        shortCode: profile.shortCode,
+    if (hasCustom && custom) {
+      const metrics = buildMetrics(custom.buyTransfer, custom.sell);
+      return {
+        id: bank.id,
+        name: bank.name,
+        shortCode: bank.shortCode,
         source: "custom",
+        sourceLabel: "Báo giá tự nhập",
+        updatedAtDisplayVi: "Vừa nhập",
         buyTransfer: custom.buyTransfer,
         sell: custom.sell,
-        isEditable: true,
-      });
+        ...metrics,
+        isBestSell: false,
+        isBestBuy: false,
+      };
     }
 
-    const demoBuy = roundBankRate(
-      demoAnchor.buyTransfer * (1 + profile.buyOffsetRatio),
-      currency
-    );
-    const rawDemoSell = roundBankRate(
-      demoAnchor.sell * (1 + profile.sellOffsetRatio),
-      currency
-    );
-    const demoSell = Math.max(demoBuy, rawDemoSell);
+    const rateItem = bank.rates[currency];
+    const hasLiveRate =
+      bank.status === "live" &&
+      rateItem &&
+      rateItem.buyTransfer !== null &&
+      rateItem.sell !== null &&
+      rateItem.buyTransfer > 0 &&
+      rateItem.sell > 0;
 
-    return buildRowMetrics({
-      id: profile.id,
-      name: profile.name,
-      shortCode: profile.shortCode,
-      source: "demo",
-      buyTransfer: demoBuy,
-      sell: demoSell,
-      isEditable: true,
-    });
+    if (hasLiveRate) {
+      liveBankCount += 1;
+      const metrics = buildMetrics(rateItem.buyTransfer, rateItem.sell);
+      return {
+        id: bank.id,
+        name: bank.name,
+        shortCode: bank.shortCode,
+        source: "live",
+        sourceLabel: bank.source,
+        updatedAtDisplayVi: bank.updatedAtDisplayVi,
+        buyTransfer: rateItem.buyTransfer,
+        sell: rateItem.sell,
+        ...metrics,
+        isBestSell: false,
+        isBestBuy: false,
+      };
+    }
+
+    return {
+      id: bank.id,
+      name: bank.name,
+      shortCode: bank.shortCode,
+      source: "unavailable",
+      sourceLabel: bank.source,
+      updatedAtDisplayVi: bank.updatedAtDisplayVi,
+      buyTransfer: null,
+      sell: null,
+      spreadVnd: null,
+      spreadPercent: null,
+      spreadLevel: "unknown",
+      isBestSell: false,
+      isBestBuy: false,
+      error: bank.error ?? "Chưa kết nối được nguồn live",
+    };
   });
-
-  const rows: BankComparisonRow[] = [vcbRow, ...peerRows];
 
   const validSellRows = rows.filter(
     (r) => r.sell !== null && Number.isFinite(r.sell) && r.sell > 0
@@ -279,7 +230,9 @@ export function buildBankComparison(params: {
 
     for (const r of rows) {
       if (r.sell !== null && r.sell === minSell) {
-        r.isBestSell = true;
+        if (validSellRows.length >= 2) {
+          r.isBestSell = true;
+        }
         if (!bestSellBank) bestSellBank = r;
       }
       if (r.sell !== null && r.sell === maxSell) {
@@ -292,13 +245,16 @@ export function buildBankComparison(params: {
     const maxBuy = Math.max(...validBuyRows.map((r) => r.buyTransfer!));
     for (const r of rows) {
       if (r.buyTransfer !== null && r.buyTransfer === maxBuy) {
-        r.isBestBuy = true;
+        if (validBuyRows.length >= 2) {
+          r.isBestBuy = true;
+        }
         if (!bestBuyBank) bestBuyBank = r;
       }
     }
   }
 
   const sellDiffPerUnit =
+    validSellRows.length >= 2 &&
     bestSellBank?.sell !== null &&
     bestSellBank?.sell !== undefined &&
     worstSellBank?.sell !== null &&
@@ -310,23 +266,31 @@ export function buildBankComparison(params: {
       : 0;
 
   const importSavingsVnd = roundVnd(sellDiffPerUnit * safeAmount);
+  const singleBankTotalVnd =
+    validSellRows.length === 1 &&
+    bestSellBank?.sell !== null &&
+    bestSellBank?.sell !== undefined &&
+    safeAmount > 0
+      ? roundVnd(bestSellBank.sell * safeAmount)
+      : null;
 
   return {
     currency,
     tradeAmount: safeAmount,
     rows,
+    validBankCount: validSellRows.length,
+    liveBankCount,
     bestSellBank,
     worstSellBank,
     bestBuyBank,
     sellDiffPerUnit,
     importSavingsVnd,
-    customCount,
-    hasLiveVcb,
+    singleBankTotalVnd,
   };
 }
 
 /**
- * Định dạng số tiền tiết kiệm VND dễ đọc cho câu tóm tắt (vd: "5,3 triệu ₫", "1,25 tỷ ₫", "850.000 ₫").
+ * Định dạng số tiền tiết kiệm VND tự nhiên theo chuẩn tiếng Việt (vd: "1,9 triệu ₫", "750.000 ₫").
  */
 export function formatSavingsVndVi(amountVnd: number): string {
   const abs = Math.abs(amountVnd);

@@ -11,6 +11,7 @@ import type {
   FxHistoryResponse,
   FxLatestRatesResponse,
 } from "@/lib/fx/types";
+import type { BanksRatesResponse } from "@/lib/fx/banksService";
 import type { VcbRatesResponse } from "@/lib/fx/vcbService";
 
 interface AsyncHookState<T> {
@@ -216,6 +217,65 @@ export function useVcbRates(): AsyncHookState<VcbRatesResponse> {
             err instanceof Error
               ? err.message
               : "Không thể tải tỷ giá trực tiếp từ Vietcombank."
+          );
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTick]);
+
+  const refresh = React.useCallback(() => {
+    setRefreshTick((t) => t + 1);
+  }, []);
+
+  return { data, loading, error, refresh };
+}
+
+/**
+ * Hook tải tỷ giá 100% LIVE từ các ngân hàng thương mại Việt Nam qua /api/fx/banks (cache 15 phút, ?refresh=1).
+ */
+export function useCommercialBankRates(): AsyncHookState<BanksRatesResponse> {
+  const [data, setData] = React.useState<BanksRatesResponse | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const isForceRefresh = refreshTick > 0;
+    const url = isForceRefresh ? "/api/fx/banks?refresh=1" : "/api/fx/banks";
+
+    setLoading(true);
+    setError(null);
+
+    fetch(url, { cache: "no-store" })
+      .then(async (res) => {
+        const body = (await res.json()) as BanksRatesResponse & {
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(
+            body.error ||
+              "Không thể tải tỷ giá trực tiếp từ các ngân hàng thương mại."
+          );
+        }
+        return body;
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setData(res);
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Không thể tải tỷ giá trực tiếp từ các ngân hàng thương mại."
           );
           setLoading(false);
         }
